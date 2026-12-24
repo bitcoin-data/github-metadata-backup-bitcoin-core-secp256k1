@@ -12,7 +12,7 @@
     "review_comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1984/comments",
     "review_comment_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments%7B/number%7D",
     "comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1984/comments",
-    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/851607912026ea8ee54bde12cce5e667e63b323b",
+    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/a65703927e9095c0091f15e9e7d164265e19d59a",
     "number": 1984,
     "state": "open",
     "locked": false,
@@ -40,7 +40,7 @@
       "name": null,
       "patch_url": null
     },
-    "body": "`secp256k1_ecdh` and `secp256k1_ellswift_xdh` check whether `hashfp` is one of the library's own hash functions and, if it is, call an internal version that uses the context's SHA256 (#1777, #1900). So `secp256k1_ecdh_hash_function_sha256`, `secp256k1_ellswift_xdh_hash_function_bip324` and `secp256k1_ellswift_xdh_hash_function_prefix` themselves only run when user code calls them directly, and no test does that. Making all three return 0 without hashing still passes the tests.\n\nThis calls each of them from a small custom hash function and checks the result against the expected values the tests already use. For the prefix function, the test uses the BIP324 prefix described in the header, so the BIP324 vectors apply to it as well.\n",
+    "body": "`secp256k1_ecdh` and `secp256k1_ellswift_xdh` check whether `hashfp` is one of the library's own hash functions and, if it is, call an internal version that uses the context's SHA256 (#1777, #1900). So `secp256k1_ecdh_hash_function_sha256`, `secp256k1_ellswift_xdh_hash_function_bip324` and `secp256k1_ellswift_xdh_hash_function_prefix` themselves only run when called directly. Only the exhaustive tests do that, for the ecdh one. Making the two ellswift ones return 0 without hashing still passes all tests.\n\nThis calls each of them from a small custom hash function and checks the result against the expected values the tests already use, with the output cleared before each call. For the prefix function, the test uses the BIP324 prefix described in the header, so the BIP324 vectors apply to it as well.\n",
     "labels": [
       {
         "id": 165017692,
@@ -53,11 +53,11 @@
       }
     ],
     "created_at": "2026-11-02T17:11:47Z",
-    "updated_at": "2026-11-04T09:56:10Z",
+    "updated_at": "2026-12-20T01:31:36Z",
     "mergeable": true,
-    "mergeable_state": "clean",
+    "mergeable_state": "unstable",
     "merged": false,
-    "merge_commit_sha": "f1beb7ba6af899ee7aa08e75a609edef99e9b24b",
+    "merge_commit_sha": "aab71b04cd5dd80675a8b3e743ffbbcf797632de",
     "assignees": [],
     "requested_reviewers": [],
     "requested_teams": [],
@@ -65,7 +65,7 @@
     "head": {
       "label": "nniiovoo:tests-exported-hash-functions",
       "ref": "tests-exported-hash-functions",
-      "sha": "851607912026ea8ee54bde12cce5e667e63b323b",
+      "sha": "a65703927e9095c0091f15e9e7d164265e19d59a",
       "user": {
         "login": "nniiovoo",
         "id": 243717149,
@@ -163,7 +163,7 @@
         "forks_count": 0,
         "stargazers_count": 0,
         "watchers_count": 0,
-        "size": 13260,
+        "size": 13344,
         "default_branch": "master",
         "open_issues_count": 0,
         "is_template": false,
@@ -176,7 +176,7 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-11-02T17:11:32Z",
+        "pushed_at": "2026-12-20T01:31:22Z",
         "created_at": "2026-11-02T17:11:13Z",
         "updated_at": "2026-11-02T17:11:14Z",
         "allow_forking": true,
@@ -200,7 +200,7 @@
     "base": {
       "label": "bitcoin-core:master",
       "ref": "master",
-      "sha": "a3a5cd45dc619df3b3d6d5e54a6a756ad346b56d",
+      "sha": "813a75ea98aa5fde3956951114bdab0000e7d66d",
       "user": {
         "login": "bitcoin-core",
         "id": 13464320,
@@ -296,12 +296,12 @@
         "hooks_url": "https://api.github.com/repos/bitcoin-core/secp256k1/hooks",
         "svn_url": "https://github.com/bitcoin-core/secp256k1",
         "language": "C",
-        "forks_count": 1180,
-        "stargazers_count": 2502,
-        "watchers_count": 2502,
-        "size": 13265,
+        "forks_count": 1196,
+        "stargazers_count": 2533,
+        "watchers_count": 2533,
+        "size": 13342,
         "default_branch": "master",
-        "open_issues_count": 172,
+        "open_issues_count": 190,
         "is_template": false,
         "topics": [],
         "has_issues": true,
@@ -312,9 +312,9 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-11-04T08:13:02Z",
+        "pushed_at": "2026-12-05T05:12:51Z",
         "created_at": "2014-02-08T17:30:06Z",
-        "updated_at": "2026-11-04T08:13:13Z",
+        "updated_at": "2026-12-18T04:29:55Z",
         "allow_forking": true,
         "license": {
           "key": "mit",
@@ -338,56 +338,16 @@
         "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1984"
       }
     },
-    "author_association": "NONE",
+    "author_association": "CONTRIBUTOR",
     "draft": false,
-    "additions": 45,
+    "additions": 49,
     "deletions": 0,
     "changed_files": 2,
     "commits": 1,
-    "review_comments": 0,
-    "comments": 0
+    "review_comments": 2,
+    "comments": 1
   },
   "events": [
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKDg1MTYwNzkxMjAyNmVhOGVlNTRiZGUxMmNjZTVlNjY3ZTYzYjMyM2I",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/851607912026ea8ee54bde12cce5e667e63b323b",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/851607912026ea8ee54bde12cce5e667e63b323b",
-      "tree": {
-        "sha": "5a0e4bbd06d185e9f11d95d099b6945878eeed41",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/5a0e4bbd06d185e9f11d95d099b6945878eeed41"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/a3a5cd45dc619df3b3d6d5e54a6a756ad346b56d",
-          "sha": "a3a5cd45dc619df3b3d6d5e54a6a756ad346b56d",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/a3a5cd45dc619df3b3d6d5e54a6a756ad346b56d"
-        }
-      ],
-      "message": "tests: call the exported ecdh and ellswift hash functions\n\nsecp256k1_ecdh and secp256k1_ellswift_xdh notice when they are passed\nsecp256k1_ecdh_hash_function_sha256, secp256k1_ellswift_xdh_hash_function_bip324\nor secp256k1_ellswift_xdh_hash_function_prefix and call internal versions\ninstead, so the bodies of these exported functions never ran in the tests.\n\nCall them from custom hash functions and check the results against the\nexisting expected values. For the prefix function, use the BIP324 prefix\nso the BIP324 test vectors apply.",
-      "committer": {
-        "name": "ni",
-        "email": "243717149+nniiovoo@users.noreply.github.com",
-        "date": "2026-11-02T15:24:25Z"
-      },
-      "author": {
-        "name": "ni",
-        "email": "243717149+nniiovoo@users.noreply.github.com",
-        "date": "2026-11-02T15:24:25Z"
-      },
-      "sha": "851607912026ea8ee54bde12cce5e667e63b323b"
-    },
     {
       "event": "labeled",
       "id": 35115581240,
@@ -422,7 +382,315 @@
         "name": "assurance",
         "color": "A6DF3D"
       }
+    },
+    {
+      "event": "head_ref_force_pushed",
+      "id": 39500706582,
+      "node_id": "HRFPE_lADOAP4Jqs8AAAABb5makM8AAAAJMmzzFg",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/39500706582",
+      "actor": {
+        "login": "nniiovoo",
+        "id": 243717149,
+        "node_id": "U_kgDODobUHQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/243717149?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/nniiovoo",
+        "html_url": "https://github.com/nniiovoo",
+        "followers_url": "https://api.github.com/users/nniiovoo/followers",
+        "following_url": "https://api.github.com/users/nniiovoo/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/nniiovoo/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/nniiovoo/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/nniiovoo/subscriptions",
+        "organizations_url": "https://api.github.com/users/nniiovoo/orgs",
+        "repos_url": "https://api.github.com/users/nniiovoo/repos",
+        "events_url": "https://api.github.com/users/nniiovoo/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/nniiovoo/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "e5d56879d466bcfef8ad466b3f144efe062ddfb0",
+      "commit_url": "https://api.github.com/repos/nniiovoo/secp256k1/commits/e5d56879d466bcfef8ad466b3f144efe062ddfb0",
+      "created_at": "2026-12-15T21:49:29Z"
+    },
+    {
+      "event": "reviewed",
+      "id": 6417307173,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABfoBWJQ",
+      "url": null,
+      "actor": null,
+      "commit_id": "e5d56879d466bcfef8ad466b3f144efe062ddfb0",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-12-18T20:48:34Z",
+      "author_association": "NONE",
+      "body": "Concept ACK.\n\n>Making all three return 0 without hashing still passes the tests.\n\nThis is true for both `ellswift` mutants, but the `ecdh` one is caught when the `exhaustive_tests` run. \n\nRan the new tests locally with the proposed mutants and it looks okay, the tests fail when the return value of the functions is changed to 0. However, if we change the return of the wrapper functions to 1, instead of 0, without writing to the output, the new tests still pass.",
+      "user": {
+        "login": "IsaqueFranklin",
+        "id": 41648965,
+        "node_id": "MDQ6VXNlcjQxNjQ4OTY1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/41648965?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/IsaqueFranklin",
+        "html_url": "https://github.com/IsaqueFranklin",
+        "followers_url": "https://api.github.com/users/IsaqueFranklin/followers",
+        "following_url": "https://api.github.com/users/IsaqueFranklin/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/IsaqueFranklin/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/IsaqueFranklin/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/IsaqueFranklin/subscriptions",
+        "organizations_url": "https://api.github.com/users/IsaqueFranklin/orgs",
+        "repos_url": "https://api.github.com/users/IsaqueFranklin/repos",
+        "events_url": "https://api.github.com/users/IsaqueFranklin/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/IsaqueFranklin/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1984#pullrequestreview-6417307173",
+      "submitted_at": "2026-12-18T20:48:34Z",
+      "state": "COMMENTED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1984"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGE2NTcwMzkyN2U5MDk1YzAwOTFmMTVlOWU3ZDE2NDI2NWUxOWQ1OWE",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/a65703927e9095c0091f15e9e7d164265e19d59a",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/a65703927e9095c0091f15e9e7d164265e19d59a",
+      "tree": {
+        "sha": "876509c3c574d86d10e486a7922fd2ecc1eca32e",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/876509c3c574d86d10e486a7922fd2ecc1eca32e"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/813a75ea98aa5fde3956951114bdab0000e7d66d",
+          "sha": "813a75ea98aa5fde3956951114bdab0000e7d66d",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/813a75ea98aa5fde3956951114bdab0000e7d66d"
+        }
+      ],
+      "message": "tests: call the exported ecdh and ellswift hash functions\n\nsecp256k1_ecdh and secp256k1_ellswift_xdh notice when they are passed\nsecp256k1_ecdh_hash_function_sha256, secp256k1_ellswift_xdh_hash_function_bip324\nor secp256k1_ellswift_xdh_hash_function_prefix and call internal versions\ninstead, so the bodies of these exported functions never ran in the unit\ntests.\n\nCall them from custom hash functions and check the results against the\nexisting expected values, clearing the output first so that a function\nthat doesn't write it fails. For the prefix function, use the BIP324\nprefix so the BIP324 test vectors apply.",
+      "committer": {
+        "name": "ni",
+        "email": "243717149+nniiovoo@users.noreply.github.com",
+        "date": "2026-12-19T19:51:54Z"
+      },
+      "author": {
+        "name": "ni",
+        "email": "243717149+nniiovoo@users.noreply.github.com",
+        "date": "2026-11-02T15:24:25Z"
+      },
+      "sha": "a65703927e9095c0091f15e9e7d164265e19d59a"
+    },
+    {
+      "event": "head_ref_force_pushed",
+      "id": 39989659509,
+      "node_id": "HRFPE_lADOAP4Jqs8AAAABb5makM8AAAAJT5HHdQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/39989659509",
+      "actor": {
+        "login": "nniiovoo",
+        "id": 243717149,
+        "node_id": "U_kgDODobUHQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/243717149?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/nniiovoo",
+        "html_url": "https://github.com/nniiovoo",
+        "followers_url": "https://api.github.com/users/nniiovoo/followers",
+        "following_url": "https://api.github.com/users/nniiovoo/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/nniiovoo/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/nniiovoo/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/nniiovoo/subscriptions",
+        "organizations_url": "https://api.github.com/users/nniiovoo/orgs",
+        "repos_url": "https://api.github.com/users/nniiovoo/repos",
+        "events_url": "https://api.github.com/users/nniiovoo/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/nniiovoo/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "a65703927e9095c0091f15e9e7d164265e19d59a",
+      "commit_url": "https://api.github.com/repos/nniiovoo/secp256k1/commits/a65703927e9095c0091f15e9e7d164265e19d59a",
+      "created_at": "2026-12-20T01:31:24Z"
+    },
+    {
+      "event": "commented",
+      "id": 7878297561,
+      "node_id": "IC_kwDOAP4Jqs8AAAAB1ZVH2Q",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/7878297561",
+      "actor": {
+        "login": "nniiovoo",
+        "id": 243717149,
+        "node_id": "U_kgDODobUHQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/243717149?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/nniiovoo",
+        "html_url": "https://github.com/nniiovoo",
+        "followers_url": "https://api.github.com/users/nniiovoo/followers",
+        "following_url": "https://api.github.com/users/nniiovoo/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/nniiovoo/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/nniiovoo/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/nniiovoo/subscriptions",
+        "organizations_url": "https://api.github.com/users/nniiovoo/orgs",
+        "repos_url": "https://api.github.com/users/nniiovoo/repos",
+        "events_url": "https://api.github.com/users/nniiovoo/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/nniiovoo/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-20T01:31:36Z",
+      "updated_at": "2026-12-20T01:31:36Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "Thanks for testing this! You're right, the buffer still had the correct value from the previous call. It's now cleared before each call, so returning 1 without writing fails for all three. Also fixed the description, the ecdh one is caught by the exhaustive tests.\n",
+      "user": {
+        "login": "nniiovoo",
+        "id": 243717149,
+        "node_id": "U_kgDODobUHQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/243717149?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/nniiovoo",
+        "html_url": "https://github.com/nniiovoo",
+        "followers_url": "https://api.github.com/users/nniiovoo/followers",
+        "following_url": "https://api.github.com/users/nniiovoo/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/nniiovoo/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/nniiovoo/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/nniiovoo/subscriptions",
+        "organizations_url": "https://api.github.com/users/nniiovoo/orgs",
+        "repos_url": "https://api.github.com/users/nniiovoo/repos",
+        "events_url": "https://api.github.com/users/nniiovoo/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/nniiovoo/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1984#issuecomment-7878297561",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1984"
     }
   ],
-  "comments": []
+  "comments": [
+    {
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4982651402",
+      "pull_request_review_id": 6417307173,
+      "id": 4982651402,
+      "node_id": "PRRC_kwDOAP4Jqs8AAAABKP06Cg",
+      "diff_hunk": "@@ -88,6 +94,11 @@ static void test_ecdh_generator_basepoint(void) {\n         secp256k1_sha256_finalize(&CTX->hash_ctx, &sha, output_ser);\n         /* compare */\n         CHECK(memcmp(output_ecdh, output_ser, 32) == 0);\n+\n+        /* compute using ECDH function with the exported hash function */\n+        CHECK(secp256k1_ecdh(CTX, output_ecdh, &point[0], s_b32, ecdh_hash_function_test_wrap_sha256, NULL) == 1);\n+        /* compare */\n+        CHECK(memcmp(output_ecdh, output_ser, 32) == 0);",
+      "path": "src/modules/ecdh/tests_impl.h",
+      "position": 22,
+      "original_position": 21,
+      "commit_id": "a65703927e9095c0091f15e9e7d164265e19d59a",
+      "original_commit_id": "e5d56879d466bcfef8ad466b3f144efe062ddfb0",
+      "in_reply_to_id": null,
+      "user": {
+        "login": "IsaqueFranklin",
+        "id": 41648965,
+        "node_id": "MDQ6VXNlcjQxNjQ4OTY1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/41648965?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/IsaqueFranklin",
+        "html_url": "https://github.com/IsaqueFranklin",
+        "followers_url": "https://api.github.com/users/IsaqueFranklin/followers",
+        "following_url": "https://api.github.com/users/IsaqueFranklin/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/IsaqueFranklin/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/IsaqueFranklin/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/IsaqueFranklin/subscriptions",
+        "organizations_url": "https://api.github.com/users/IsaqueFranklin/orgs",
+        "repos_url": "https://api.github.com/users/IsaqueFranklin/repos",
+        "events_url": "https://api.github.com/users/IsaqueFranklin/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/IsaqueFranklin/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "body": "The `output_ecdh` is being reused from the previous check, and that way when mutating `secp256k1_ecdh_hash_function_sha256` to return 1, without having hashed anything, it passes both checks. I think we could rewrite `output_ecdh` with zeros before the new added checks in order to make this `CHECK(memcmp(output_ecdh, output_ser, 32) == 0)` fail in this situation.\n\nThat way both mutants are covered by these new tests, returning 0 and returning 1 (without hashing).",
+      "created_at": "2026-12-18T20:02:46Z",
+      "updated_at": "2026-12-18T20:48:34Z",
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1984#discussion_r4982651402",
+      "author_association": "NONE",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4982651402"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1984"
+        }
+      },
+      "start_line": 97,
+      "original_start_line": 97,
+      "start_side": "RIGHT",
+      "line": 102,
+      "original_line": 101,
+      "side": "RIGHT"
+    },
+    {
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4983041606",
+      "pull_request_review_id": 6417307173,
+      "id": 4983041606,
+      "node_id": "PRRC_kwDOAP4Jqs8AAAABKQMuRg",
+      "diff_hunk": "@@ -233,6 +254,19 @@ void ellswift_xdh_test_vectors_tests(void) {\n                                      NULL);\n         CHECK(ret);\n         CHECK(memcmp(shared_secret, test->shared_secret, 32) == 0);\n+\n+        /* Same with the exported BIP324 hash function */\n+        ret = secp256k1_ellswift_xdh(CTX, shared_secret, ell_a64, ell_b64, test->priv_ours, party, ellswift_xdh_hash_wrap_bip324, NULL);\n+        CHECK(ret);\n+        CHECK(memcmp(shared_secret, test->shared_secret, 32) == 0);\n+\n+        /* Same with the prefix hash function, internal and exported, and the BIP324 prefix */\n+        ret = secp256k1_ellswift_xdh(CTX, shared_secret, ell_a64, ell_b64, test->priv_ours, party, secp256k1_ellswift_xdh_hash_function_prefix, bip324_prefix64);\n+        CHECK(ret);\n+        CHECK(memcmp(shared_secret, test->shared_secret, 32) == 0);\n+        ret = secp256k1_ellswift_xdh(CTX, shared_secret, ell_a64, ell_b64, test->priv_ours, party, ellswift_xdh_hash_wrap_prefix, bip324_prefix64);\n+        CHECK(ret);\n+        CHECK(memcmp(shared_secret, test->shared_secret, 32) == 0);",
+      "path": "src/modules/ellswift/tests_impl.h",
+      "position": 55,
+      "original_position": 52,
+      "commit_id": "a65703927e9095c0091f15e9e7d164265e19d59a",
+      "original_commit_id": "e5d56879d466bcfef8ad466b3f144efe062ddfb0",
+      "in_reply_to_id": null,
+      "user": {
+        "login": "IsaqueFranklin",
+        "id": 41648965,
+        "node_id": "MDQ6VXNlcjQxNjQ4OTY1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/41648965?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/IsaqueFranklin",
+        "html_url": "https://github.com/IsaqueFranklin",
+        "followers_url": "https://api.github.com/users/IsaqueFranklin/followers",
+        "following_url": "https://api.github.com/users/IsaqueFranklin/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/IsaqueFranklin/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/IsaqueFranklin/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/IsaqueFranklin/subscriptions",
+        "organizations_url": "https://api.github.com/users/IsaqueFranklin/orgs",
+        "repos_url": "https://api.github.com/users/IsaqueFranklin/repos",
+        "events_url": "https://api.github.com/users/IsaqueFranklin/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/IsaqueFranklin/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "body": "I think the same issue happens here. After the first call to `secp256k1_ellswift_xdh` the `shared_secret` is reused, which makes the `CHECK(memcmp(shared_secret, test->shared_secret, 32) == 0)` subsequent checks pass even when the return of the function is set to 1, without writing to the output buffer.\n\nZeroing the contents of `shared_secret` would make the checks fail for the return 1 mutant.",
+      "created_at": "2026-12-18T20:41:50Z",
+      "updated_at": "2026-12-18T20:48:35Z",
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1984#discussion_r4983041606",
+      "author_association": "NONE",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4983041606"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1984"
+        }
+      },
+      "start_line": 257,
+      "original_start_line": 257,
+      "start_side": "RIGHT",
+      "line": 272,
+      "original_line": 269,
+      "side": "RIGHT"
+    }
+  ]
 }

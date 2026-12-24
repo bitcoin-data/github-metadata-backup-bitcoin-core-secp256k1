@@ -12,12 +12,12 @@
     "review_comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898/comments",
     "review_comment_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments%7B/number%7D",
     "comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1898/comments",
-    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/b561d6c58c541e38433b3475092b6bfacbd952ec",
+    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/f391539a3b2d16059883dbd281bee33e1f995423",
     "number": 1898,
-    "state": "open",
+    "state": "closed",
     "locked": false,
-    "maintainer_can_modify": true,
-    "title": "tests: cover Silent Payments label scanning",
+    "maintainer_can_modify": false,
+    "title": "tests: Silent Payments ctime test never reaches a match or label lookup",
     "user": {
       "login": "l0rinc",
       "id": 1841944,
@@ -40,7 +40,7 @@
       "name": null,
       "patch_url": null
     },
-    "body": "**Problem:** The constant-time test generates an output using one scan key, then mutates the key before scanning, so the scan cannot find it.\r\nIt also passes no label callback, leaving label-candidate serialization and batching unexecuted.\r\nThe test still passes because it only covers the initial shared-secret computation with the undefined scan key.\r\n\r\n**Fix:** Regenerate the output for the actual scan key and prepend a nonmatching output.\r\nUse a callback to check each serialized 33-byte candidate is defined and count misses, and require one direct, unlabeled output match.",
+    "body": "**Problem:** The constant-time test generates an output for one scan key, then mutates the key before scanning, so the scan cannot find it.\nIt also passes no label callback, so label-candidate serialization and batching never run.\nThe test still passes because it never checks the scan result.\nNothing verifies the match path, or that the label callback only receives public data, while the scan key is marked undefined.\n\n**Fix:** Regenerate the output for the actual scan key, prepend a nonmatching output, and require one direct, unlabeled match.\nPass a label callback that verifies each serialized 33-byte candidate is defined and counts the misses.\n",
     "labels": [
       {
         "id": 165017692,
@@ -62,19 +62,41 @@
       }
     ],
     "created_at": "2026-07-27T23:53:06Z",
-    "updated_at": "2026-11-06T20:06:20Z",
-    "mergeable": true,
-    "mergeable_state": "clean",
-    "merged": false,
-    "merge_commit_sha": "2e96aa6db00101b37b7e6eac668f0e4a32274e7b",
+    "updated_at": "2026-11-16T09:17:15Z",
+    "closed_at": "2026-11-16T09:17:14Z",
+    "mergeable_state": "unknown",
+    "merged": true,
+    "merged_at": "2026-11-16T09:17:14Z",
+    "merged_by": {
+      "login": "theStack",
+      "id": 91535,
+      "node_id": "MDQ6VXNlcjkxNTM1",
+      "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/theStack",
+      "html_url": "https://github.com/theStack",
+      "followers_url": "https://api.github.com/users/theStack/followers",
+      "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+      "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+      "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+      "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+      "organizations_url": "https://api.github.com/users/theStack/orgs",
+      "repos_url": "https://api.github.com/users/theStack/repos",
+      "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+      "received_events_url": "https://api.github.com/users/theStack/received_events",
+      "type": "User",
+      "site_admin": false,
+      "name": null,
+      "patch_url": null
+    },
+    "merge_commit_sha": "5d2ff5365a442a24b48a1d1df7d389977d2b2ce1",
     "assignees": [],
     "requested_reviewers": [],
     "requested_teams": [],
-    "rebaseable": true,
     "head": {
       "label": "l0rinc:l0rinc/silentpayments-ctime-label-scan",
       "ref": "l0rinc/silentpayments-ctime-label-scan",
-      "sha": "b561d6c58c541e38433b3475092b6bfacbd952ec",
+      "sha": "f391539a3b2d16059883dbd281bee33e1f995423",
       "user": {
         "login": "l0rinc",
         "id": 1841944,
@@ -173,7 +195,7 @@
         "forks_count": 0,
         "stargazers_count": 0,
         "watchers_count": 0,
-        "size": 17427,
+        "size": 17526,
         "default_branch": "master",
         "open_issues_count": 35,
         "is_template": false,
@@ -186,7 +208,7 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-09-05T04:59:37Z",
+        "pushed_at": "2026-11-11T20:13:06Z",
         "created_at": "2025-09-09T05:01:20Z",
         "updated_at": "2026-09-05T04:59:43Z",
         "allow_forking": true,
@@ -210,7 +232,7 @@
     "base": {
       "label": "bitcoin-core:master",
       "ref": "master",
-      "sha": "0f6baf319fcae0d7f11a44fc9b4d4899b3f8082a",
+      "sha": "bf3160c802ab00849767d12c6e054a148fa9d4f1",
       "user": {
         "login": "bitcoin-core",
         "id": 13464320,
@@ -306,12 +328,12 @@
         "hooks_url": "https://api.github.com/repos/bitcoin-core/secp256k1/hooks",
         "svn_url": "https://github.com/bitcoin-core/secp256k1",
         "language": "C",
-        "forks_count": 1180,
-        "stargazers_count": 2503,
-        "watchers_count": 2503,
-        "size": 13265,
+        "forks_count": 1178,
+        "stargazers_count": 2508,
+        "watchers_count": 2508,
+        "size": 13290,
         "default_branch": "master",
-        "open_issues_count": 175,
+        "open_issues_count": 180,
         "is_template": false,
         "topics": [],
         "has_issues": true,
@@ -322,9 +344,9 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-11-04T08:13:02Z",
+        "pushed_at": "2026-11-16T09:17:13Z",
         "created_at": "2014-02-08T17:30:06Z",
-        "updated_at": "2026-11-06T20:46:58Z",
+        "updated_at": "2026-11-14T12:08:53Z",
         "allow_forking": true,
         "license": {
           "key": "mit",
@@ -354,90 +376,10 @@
     "deletions": 13,
     "changed_files": 1,
     "commits": 2,
-    "review_comments": 0,
+    "review_comments": 2,
     "comments": 2
   },
   "events": [
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKGY3ZGU2ZjdiZGZiYjExNTEwMDAxYzU3MTg0ZWM1NzMyY2ZiYTFiYjM",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f7de6f7bdfbb11510001c57184ec5732cfba1bb3",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f7de6f7bdfbb11510001c57184ec5732cfba1bb3",
-      "tree": {
-        "sha": "b2845bbb2694f13d2a3366b5745733f61f355bd3",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/b2845bbb2694f13d2a3366b5745733f61f355bd3"
-      },
-      "verification": {
-        "verified": true,
-        "reason": "valid",
-        "payload": "tree b2845bbb2694f13d2a3366b5745733f61f355bd3\nparent 0f6baf319fcae0d7f11a44fc9b4d4899b3f8082a\nauthor Lőrinc <pap.lorinc@gmail.com> 1785198593 -0700\ncommitter Lőrinc <pap.lorinc@gmail.com> 1785199072 -0700\n\ntests: make Silent Payments ctime scan find output\n\nThe ctime test marks the scan key undefined, but generates its output for a scan public key created before later key mutations.\nThe scan therefore cannot find that output, leaving the successful-match path untested even though the test passes.\n\nRegenerate the output for the actual scan key and prepend a nonmatching output for the label-batch scenario.\nRemove the earlier scan-public-key creation and sender call because this setup replaces both.\n",
-        "signature": "-----BEGIN PGP SIGNATURE-----\n\niJEEABYKADkWIQQiU97U54YbP0PlTVgnCd/LLYEwhwUCamf54BsUgAAAAAAEAA5t\nYW51MiwyLjUrMS4xMiwwLDMACgkQJwnfyy2BMIe2ugEA8ePENq+GzRzCFZSbkD5U\nxS8+E5cfH+bhvGOi+sqrjg8BAML3MJEPEr0He2FY5pNENUWx4yiqL6q+SPoxZOCf\nEaUI\n=fH1u\n-----END PGP SIGNATURE-----"
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/0f6baf319fcae0d7f11a44fc9b4d4899b3f8082a",
-          "sha": "0f6baf319fcae0d7f11a44fc9b4d4899b3f8082a",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/0f6baf319fcae0d7f11a44fc9b4d4899b3f8082a"
-        }
-      ],
-      "message": "tests: make Silent Payments ctime scan find output\n\nThe ctime test marks the scan key undefined, but generates its output for a scan public key created before later key mutations.\nThe scan therefore cannot find that output, leaving the successful-match path untested even though the test passes.\n\nRegenerate the output for the actual scan key and prepend a nonmatching output for the label-batch scenario.\nRemove the earlier scan-public-key creation and sender call because this setup replaces both.",
-      "committer": {
-        "name": "Lőrinc",
-        "email": "pap.lorinc@gmail.com",
-        "date": "2026-07-28T00:37:52Z"
-      },
-      "author": {
-        "name": "Lőrinc",
-        "email": "pap.lorinc@gmail.com",
-        "date": "2026-07-28T00:29:53Z"
-      },
-      "sha": "f7de6f7bdfbb11510001c57184ec5732cfba1bb3"
-    },
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKGI1NjFkNmM1OGM1NDFlMzg0MzNiMzQ3NTA5MmI2YmZhY2JkOTUyZWM",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/b561d6c58c541e38433b3475092b6bfacbd952ec",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/b561d6c58c541e38433b3475092b6bfacbd952ec",
-      "tree": {
-        "sha": "f5ad49527a0c3498975d8de85c20e781ab7f17cd",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/f5ad49527a0c3498975d8de85c20e781ab7f17cd"
-      },
-      "verification": {
-        "verified": true,
-        "reason": "valid",
-        "payload": "tree f5ad49527a0c3498975d8de85c20e781ab7f17cd\nparent f7de6f7bdfbb11510001c57184ec5732cfba1bb3\nauthor Lőrinc <pap.lorinc@gmail.com> 1785198598 -0700\ncommitter Lőrinc <pap.lorinc@gmail.com> 1785199072 -0700\n\ntests: cover Silent Payments label scanning\n\nThe ctime test passes no label callback, so label-candidate serialization and batching never run while the scan key is marked undefined.\n\nCheck that every serialized 33-byte candidate is defined, count callback misses, and require one direct unlabeled output match.\nFor `k = 0`, the first output contributes two candidates that flush before the second output matches directly; for `k = 1`, both outputs miss and four candidates flush at the end.\n\nThe six callback calls prove both flush paths execute, `SECP256K1_CHECKMEM_CHECK` proves the candidate bytes are defined, and the result assertions prove the intended direct match is still found.\nThe six-call argument relies on `LABEL_BATCH_SIZE >= 2` (currently 8); at one, the first miss would flush immediately and no longer cover the pre-direct-match flush.\n",
-        "signature": "-----BEGIN PGP SIGNATURE-----\n\niJEEABYKADkWIQQiU97U54YbP0PlTVgnCd/LLYEwhwUCamf54BsUgAAAAAAEAA5t\nYW51MiwyLjUrMS4xMiwwLDMACgkQJwnfyy2BMIfRZQEAhmWo6K2r66d9RhKDhuyv\n9axYyQ/OGMlf5QSjH+GWuRUA/0495rH8sLGPVYqIKv5lPArwxlpEInQ2/feCwCPh\ntJEG\n=1/BQ\n-----END PGP SIGNATURE-----"
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f7de6f7bdfbb11510001c57184ec5732cfba1bb3",
-          "sha": "f7de6f7bdfbb11510001c57184ec5732cfba1bb3",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f7de6f7bdfbb11510001c57184ec5732cfba1bb3"
-        }
-      ],
-      "message": "tests: cover Silent Payments label scanning\n\nThe ctime test passes no label callback, so label-candidate serialization and batching never run while the scan key is marked undefined.\n\nCheck that every serialized 33-byte candidate is defined, count callback misses, and require one direct unlabeled output match.\nFor `k = 0`, the first output contributes two candidates that flush before the second output matches directly; for `k = 1`, both outputs miss and four candidates flush at the end.\n\nThe six callback calls prove both flush paths execute, `SECP256K1_CHECKMEM_CHECK` proves the candidate bytes are defined, and the result assertions prove the intended direct match is still found.\nThe six-call argument relies on `LABEL_BATCH_SIZE >= 2` (currently 8); at one, the first miss would flush immediately and no longer cover the pre-direct-match flush.",
-      "committer": {
-        "name": "Lőrinc",
-        "email": "pap.lorinc@gmail.com",
-        "date": "2026-07-28T00:37:52Z"
-      },
-      "author": {
-        "name": "Lőrinc",
-        "email": "pap.lorinc@gmail.com",
-        "date": "2026-07-28T00:29:58Z"
-      },
-      "sha": "b561d6c58c541e38433b3475092b6bfacbd952ec"
-    },
     {
       "event": "head_ref_force_pushed",
       "id": 28570077683,
@@ -751,7 +693,441 @@
       },
       "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#issuecomment-6694302898",
       "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1898"
+    },
+    {
+      "event": "reviewed",
+      "id": 5860109006,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABXUoqzg",
+      "url": null,
+      "actor": null,
+      "commit_id": "b561d6c58c541e38433b3475092b6bfacbd952ec",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-11-11T14:29:48Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "ACK b561d6c58c541e38433b3475092b6bfacbd952ec\n\nSorry for the late reply!\n\nEven though the removed code comment still applies (_\"It is sufficient to check `_recipient_scan_outputs` without a label lookup function, since the shared secret is created once (which is where the constant timeness matters) and then reused for the rest of the scanning logic\"_), I think it makes sense to exercise as many code paths as possible in the ctime tests, in particular to check that the label lookup callback only ever receives public data. We could go further and also exercise the [labeled-match path](https://github.com/bitcoin-core/secp256k1/blob/bf3160c802ab00849767d12c6e054a148fa9d4f1/src/modules/silentpayments/main_impl.h#L), but that can be done in a different PR, possibly the follow-up planned for #1974 (see https://github.com/bitcoin-core/secp256k1/pull/1974#discussion_r4358193767), since it depends on whether the label tweak is treated as secret in the scanning function (still to be discussed).",
+      "user": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#pullrequestreview-5860109006",
+      "submitted_at": "2026-11-11T14:29:48Z",
+      "state": "COMMENTED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDA3OGY2N2Y4NmJkMDdhMjVjMmRiZmYyMzk4OTY1NzM4ZjFmNTk0YWQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/078f67f86bd07a25c2dbff2398965738f1f594ad",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/078f67f86bd07a25c2dbff2398965738f1f594ad",
+      "tree": {
+        "sha": "f4ad5e872c897edcbd2c0db4e9ba8f89d8991f8f",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/f4ad5e872c897edcbd2c0db4e9ba8f89d8991f8f"
+      },
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "payload": "tree f4ad5e872c897edcbd2c0db4e9ba8f89d8991f8f\nparent bf3160c802ab00849767d12c6e054a148fa9d4f1\nauthor Lőrinc <pap.lorinc@gmail.com> 1785198593 -0700\ncommitter Lőrinc <pap.lorinc@gmail.com> 1794427641 +0100\n\ntests: make Silent Payments ctime scan find output\n\nThe ctime test marks the scan key undefined, but generates its output for a scan public key created before later key mutations.\nThe scan therefore cannot find that output, leaving the successful-match path untested even though the test passes.\n\nRegenerate the output for the actual scan key and prepend a nonmatching output for the label-batch scenario.\nRemove the earlier scan-public-key creation and sender call because this setup replaces both.\nRequire one direct, unlabeled match so the test fails if the output is generated for a different scan key.\n",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niJEEABYKADkWIQQiU97U54YbP0PlTVgnCd/LLYEwhwUCavTK+RsUgAAAAAAEAA5t\nYW51MiwyLjUrMS4xMiwwLDMACgkQJwnfyy2BMIepQwD/Z3dAl9TXmcrEoAq9exfD\ni+PAjNikDqEkNnltkjI5u6UBAIHJnknfDd1q9k37dAWRMk+WTahkbQwLYbYnv7ca\nZKIL\n=jhsm\n-----END PGP SIGNATURE-----"
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/bf3160c802ab00849767d12c6e054a148fa9d4f1",
+          "sha": "bf3160c802ab00849767d12c6e054a148fa9d4f1",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/bf3160c802ab00849767d12c6e054a148fa9d4f1"
+        }
+      ],
+      "message": "tests: make Silent Payments ctime scan find output\n\nThe ctime test marks the scan key undefined, but generates its output for a scan public key created before later key mutations.\nThe scan therefore cannot find that output, leaving the successful-match path untested even though the test passes.\n\nRegenerate the output for the actual scan key and prepend a nonmatching output for the label-batch scenario.\nRemove the earlier scan-public-key creation and sender call because this setup replaces both.\nRequire one direct, unlabeled match so the test fails if the output is generated for a different scan key.",
+      "committer": {
+        "name": "Lőrinc",
+        "email": "pap.lorinc@gmail.com",
+        "date": "2026-11-11T20:07:21Z"
+      },
+      "author": {
+        "name": "Lőrinc",
+        "email": "pap.lorinc@gmail.com",
+        "date": "2026-07-28T00:29:53Z"
+      },
+      "sha": "078f67f86bd07a25c2dbff2398965738f1f594ad"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGYzOTE1MzlhM2IyZDE2MDU5ODgzZGJkMjgxYmVlMzNlMWY5OTU0MjM",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f391539a3b2d16059883dbd281bee33e1f995423",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f391539a3b2d16059883dbd281bee33e1f995423",
+      "tree": {
+        "sha": "3acd12c7feacdeae3d37058ac4911c73ce81bb92",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/3acd12c7feacdeae3d37058ac4911c73ce81bb92"
+      },
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "payload": "tree 3acd12c7feacdeae3d37058ac4911c73ce81bb92\nparent 078f67f86bd07a25c2dbff2398965738f1f594ad\nauthor Lőrinc <pap.lorinc@gmail.com> 1785198598 -0700\ncommitter Lőrinc <pap.lorinc@gmail.com> 1794427963 +0100\n\ntests: cover Silent Payments label scanning\n\nThe ctime test passes no label callback, so label-candidate serialization and batching never run while the scan key is marked undefined.\n\nCheck that every serialized 33-byte candidate is defined and count callback misses.\nFor `k = 0`, the first output contributes two candidates that flush before the second output matches directly.\nFor `k = 1`, both outputs miss and four candidates flush at the end.\n\nThe six callback calls prove both flush paths execute, `SECP256K1_CHECKMEM_CHECK` proves the candidate bytes are defined, and the existing result assertions prove the intended direct match is still found.\nThe six-call argument relies on `LABEL_BATCH_SIZE >= 2` (currently 8).\nWith `LABEL_BATCH_SIZE == 1`, the first miss would flush immediately and no longer cover the pre-direct-match flush.\n",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niJEEABYKADkWIQQiU97U54YbP0PlTVgnCd/LLYEwhwUCavTMOxsUgAAAAAAEAA5t\nYW51MiwyLjUrMS4xMiwwLDMACgkQJwnfyy2BMIfMxwEA8mtBEFdCRTvG2Vlt5K5E\nqllUjHvQqet9azysy2FedEMBAN+39fh5Kc/uFT2buzV18FvUcgqUDGk2k8PktGrE\na74A\n=p6lP\n-----END PGP SIGNATURE-----"
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/078f67f86bd07a25c2dbff2398965738f1f594ad",
+          "sha": "078f67f86bd07a25c2dbff2398965738f1f594ad",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/078f67f86bd07a25c2dbff2398965738f1f594ad"
+        }
+      ],
+      "message": "tests: cover Silent Payments label scanning\n\nThe ctime test passes no label callback, so label-candidate serialization and batching never run while the scan key is marked undefined.\n\nCheck that every serialized 33-byte candidate is defined and count callback misses.\nFor `k = 0`, the first output contributes two candidates that flush before the second output matches directly.\nFor `k = 1`, both outputs miss and four candidates flush at the end.\n\nThe six callback calls prove both flush paths execute, `SECP256K1_CHECKMEM_CHECK` proves the candidate bytes are defined, and the existing result assertions prove the intended direct match is still found.\nThe six-call argument relies on `LABEL_BATCH_SIZE >= 2` (currently 8).\nWith `LABEL_BATCH_SIZE == 1`, the first miss would flush immediately and no longer cover the pre-direct-match flush.",
+      "committer": {
+        "name": "Lőrinc",
+        "email": "pap.lorinc@gmail.com",
+        "date": "2026-11-11T20:12:43Z"
+      },
+      "author": {
+        "name": "Lőrinc",
+        "email": "pap.lorinc@gmail.com",
+        "date": "2026-07-28T00:29:58Z"
+      },
+      "sha": "f391539a3b2d16059883dbd281bee33e1f995423"
+    },
+    {
+      "event": "head_ref_force_pushed",
+      "id": 35839824568,
+      "node_id": "HRFPE_lADOAP4Jqs8AAAABKaDpO88AAAAIWDhSuA",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/35839824568",
+      "actor": {
+        "login": "l0rinc",
+        "id": 1841944,
+        "node_id": "MDQ6VXNlcjE4NDE5NDQ=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1841944?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/l0rinc",
+        "html_url": "https://github.com/l0rinc",
+        "followers_url": "https://api.github.com/users/l0rinc/followers",
+        "following_url": "https://api.github.com/users/l0rinc/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/l0rinc/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/l0rinc/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/l0rinc/subscriptions",
+        "organizations_url": "https://api.github.com/users/l0rinc/orgs",
+        "repos_url": "https://api.github.com/users/l0rinc/repos",
+        "events_url": "https://api.github.com/users/l0rinc/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/l0rinc/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "f391539a3b2d16059883dbd281bee33e1f995423",
+      "commit_url": "https://api.github.com/repos/l0rinc/secp256k1/commits/f391539a3b2d16059883dbd281bee33e1f995423",
+      "created_at": "2026-11-11T20:13:07Z"
+    },
+    {
+      "event": "renamed",
+      "id": 35839884494,
+      "node_id": "RTE_lADOAP4Jqs8AAAABKaDpO88AAAAIWDk8zg",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/35839884494",
+      "actor": {
+        "login": "l0rinc",
+        "id": 1841944,
+        "node_id": "MDQ6VXNlcjE4NDE5NDQ=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1841944?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/l0rinc",
+        "html_url": "https://github.com/l0rinc",
+        "followers_url": "https://api.github.com/users/l0rinc/followers",
+        "following_url": "https://api.github.com/users/l0rinc/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/l0rinc/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/l0rinc/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/l0rinc/subscriptions",
+        "organizations_url": "https://api.github.com/users/l0rinc/orgs",
+        "repos_url": "https://api.github.com/users/l0rinc/repos",
+        "events_url": "https://api.github.com/users/l0rinc/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/l0rinc/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-11T20:13:49Z",
+      "rename": {
+        "from": "tests: cover Silent Payments label scanning",
+        "to": "tests: Silent Payments ctime test never reaches a match or label lookup"
+      }
+    },
+    {
+      "event": "reviewed",
+      "id": 5895339803,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABX2O_Gw",
+      "url": null,
+      "actor": null,
+      "commit_id": "f391539a3b2d16059883dbd281bee33e1f995423",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-11-13T17:26:22Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "ACK f391539a3b2d16059883dbd281bee33e1f995423\n\nA branch on `shared_secret` added to `secp256k1_silentpayments_recipient_scan_outputs` makes valgrind fail `ctime_tests` with this PR, both when placed in the match path and when placed where label candidates are built (exit 42). On master f43a345 [the same mutations](https://gist.github.com/fametrano/d2705d66ee7d8dac0ed9ae3c277f32eb/b26e024e9b5531084d88af875f9c6c7bd24e5b14) pass unnoticed. Unmodified, both commits of this PR pass valgrind with no errors.\n\nThank you l0rinc for your work, here and elsewhere ;-)\n",
+      "user": {
+        "login": "fametrano",
+        "id": 3296421,
+        "node_id": "MDQ6VXNlcjMyOTY0MjE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3296421?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/fametrano",
+        "html_url": "https://github.com/fametrano",
+        "followers_url": "https://api.github.com/users/fametrano/followers",
+        "following_url": "https://api.github.com/users/fametrano/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/fametrano/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/fametrano/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/fametrano/subscriptions",
+        "organizations_url": "https://api.github.com/users/fametrano/orgs",
+        "repos_url": "https://api.github.com/users/fametrano/repos",
+        "events_url": "https://api.github.com/users/fametrano/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/fametrano/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#pullrequestreview-5895339803",
+      "submitted_at": "2026-11-13T17:26:21Z",
+      "state": "COMMENTED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898"
+    },
+    {
+      "event": "reviewed",
+      "id": 5913429791,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABYHfHHw",
+      "url": null,
+      "actor": null,
+      "commit_id": "f391539a3b2d16059883dbd281bee33e1f995423",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-11-15T23:13:22Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "re-ACK f391539a3b2d16059883dbd281bee33e1f995423",
+      "user": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#pullrequestreview-5913429791",
+      "submitted_at": "2026-11-15T23:13:22Z",
+      "state": "APPROVED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898"
+    },
+    {
+      "event": "merged",
+      "id": 36258156372,
+      "node_id": "ME_lADOAP4Jqs8AAAABKaDpO88AAAAIcSePVA",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/36258156372",
+      "actor": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "5d2ff5365a442a24b48a1d1df7d389977d2b2ce1",
+      "commit_url": "https://api.github.com/repos/bitcoin-core/secp256k1/commits/5d2ff5365a442a24b48a1d1df7d389977d2b2ce1",
+      "created_at": "2026-11-16T09:17:14Z"
+    },
+    {
+      "event": "closed",
+      "id": 36258156523,
+      "node_id": "CE_lADOAP4Jqs8AAAABKaDpO88AAAAIcSeP6w",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/36258156523",
+      "actor": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T09:17:14Z"
     }
   ],
-  "comments": []
+  "comments": [
+    {
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4538951239",
+      "pull_request_review_id": 5860109006,
+      "id": 4538951239,
+      "node_id": "PRRC_kwDOAP4Jqs8AAAABDormRw",
+      "diff_hunk": "@@ -340,14 +349,16 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {\n \n     found_outputs_ptrs[0] = &found_outputs[0];\n     found_outputs_ptrs[1] = &found_outputs[1];\n-    n_found_outputs = 1;\n     SECP256K1_CHECKMEM_DEFINE(&recipient.spend_pubkey, sizeof(recipient.spend_pubkey));\n     tx_outputs[0] = &sp_xonly_pubkey;\n     tx_outputs[1] = &generated_output;\n-    /* It is sufficient to check _recipient_scan_outputs without a label lookup function, since the shared secret is created once (which is where the constant timeness matters)\n-     * and then reused for the rest of the scanning logic.\n-     */\n-    CHECK(secp256k1_silentpayments_recipient_scan_outputs(ctx, found_outputs_ptrs, &n_found_outputs, tx_outputs, 2, key, &prevouts_summary, &recipient.spend_pubkey, NULL, NULL));\n+    label_lookups = 0;\n+    CHECK(secp256k1_silentpayments_recipient_scan_outputs(ctx, found_outputs_ptrs, &n_found_outputs, tx_outputs, 2, key, &prevouts_summary, &recipient.spend_pubkey, label_lookup_none, NULL));\n+    CHECK(n_found_outputs == 1);",
+      "path": "src/ctime_tests.c",
+      "position": 70,
+      "original_position": 30,
+      "commit_id": "f391539a3b2d16059883dbd281bee33e1f995423",
+      "original_commit_id": "b561d6c58c541e38433b3475092b6bfacbd952ec",
+      "in_reply_to_id": null,
+      "user": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "body": "nit: could move this check into the first commit (f7de6f7bdfbb11510001c57184ec5732cfba1bb3), so that it proves its own claim",
+      "created_at": "2026-11-11T14:14:43Z",
+      "updated_at": "2026-11-11T14:29:48Z",
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#discussion_r4538951239",
+      "author_association": "CONTRIBUTOR",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4538951239"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898"
+        }
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": 398,
+      "original_line": 357,
+      "side": "RIGHT"
+    },
+    {
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4542812790",
+      "pull_request_review_id": 5864853926,
+      "id": 4542812790,
+      "node_id": "PRRC_kwDOAP4Jqs8AAAABDsXSdg",
+      "diff_hunk": "@@ -340,14 +349,16 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {\n \n     found_outputs_ptrs[0] = &found_outputs[0];\n     found_outputs_ptrs[1] = &found_outputs[1];\n-    n_found_outputs = 1;\n     SECP256K1_CHECKMEM_DEFINE(&recipient.spend_pubkey, sizeof(recipient.spend_pubkey));\n     tx_outputs[0] = &sp_xonly_pubkey;\n     tx_outputs[1] = &generated_output;\n-    /* It is sufficient to check _recipient_scan_outputs without a label lookup function, since the shared secret is created once (which is where the constant timeness matters)\n-     * and then reused for the rest of the scanning logic.\n-     */\n-    CHECK(secp256k1_silentpayments_recipient_scan_outputs(ctx, found_outputs_ptrs, &n_found_outputs, tx_outputs, 2, key, &prevouts_summary, &recipient.spend_pubkey, NULL, NULL));\n+    label_lookups = 0;\n+    CHECK(secp256k1_silentpayments_recipient_scan_outputs(ctx, found_outputs_ptrs, &n_found_outputs, tx_outputs, 2, key, &prevouts_summary, &recipient.spend_pubkey, label_lookup_none, NULL));\n+    CHECK(n_found_outputs == 1);",
+      "path": "src/ctime_tests.c",
+      "position": 70,
+      "original_position": 30,
+      "commit_id": "f391539a3b2d16059883dbd281bee33e1f995423",
+      "original_commit_id": "b561d6c58c541e38433b3475092b6bfacbd952ec",
+      "in_reply_to_id": 4538951239,
+      "user": {
+        "login": "l0rinc",
+        "id": 1841944,
+        "node_id": "MDQ6VXNlcjE4NDE5NDQ=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1841944?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/l0rinc",
+        "html_url": "https://github.com/l0rinc",
+        "followers_url": "https://api.github.com/users/l0rinc/followers",
+        "following_url": "https://api.github.com/users/l0rinc/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/l0rinc/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/l0rinc/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/l0rinc/subscriptions",
+        "organizations_url": "https://api.github.com/users/l0rinc/orgs",
+        "repos_url": "https://api.github.com/users/l0rinc/repos",
+        "events_url": "https://api.github.com/users/l0rinc/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/l0rinc/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "body": "\nMoved the `n_found_outputs` and `found_with_label` checks into the first commit as suggested.",
+      "created_at": "2026-11-11T20:15:21Z",
+      "updated_at": "2026-11-11T20:15:22Z",
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1898#discussion_r4542812790",
+      "author_association": "CONTRIBUTOR",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/4542812790"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1898"
+        }
+      },
+      "start_line": null,
+      "original_start_line": null,
+      "start_side": null,
+      "line": 398,
+      "original_line": 357,
+      "side": "RIGHT"
+    }
+  ]
 }

@@ -1,0 +1,1104 @@
+{
+  "type": "pull",
+  "pull": {
+    "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1994",
+    "id": 5283346413,
+    "node_id": "PR_kwDOAP4Jqs8AAAABOul37Q",
+    "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1994",
+    "diff_url": "https://github.com/bitcoin-core/secp256k1/pull/1994.diff",
+    "patch_url": "https://github.com/bitcoin-core/secp256k1/pull/1994.patch",
+    "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1994",
+    "commits_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1994/commits",
+    "review_comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1994/comments",
+    "review_comment_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments%7B/number%7D",
+    "comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1994/comments",
+    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/d22cc578baeb22bae20f839e8613bbc427735fd4",
+    "number": 1994,
+    "state": "open",
+    "locked": false,
+    "maintainer_can_modify": true,
+    "title": "WIP: Bundled multi-point multiplication",
+    "user": {
+      "login": "peterdettman",
+      "id": 3423981,
+      "node_id": "MDQ6VXNlcjM0MjM5ODE=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/3423981?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/peterdettman",
+      "html_url": "https://github.com/peterdettman",
+      "followers_url": "https://api.github.com/users/peterdettman/followers",
+      "following_url": "https://api.github.com/users/peterdettman/following%7B/other_user%7D",
+      "gists_url": "https://api.github.com/users/peterdettman/gists%7B/gist_id%7D",
+      "starred_url": "https://api.github.com/users/peterdettman/starred%7B/owner%7D%7B/repo%7D",
+      "subscriptions_url": "https://api.github.com/users/peterdettman/subscriptions",
+      "organizations_url": "https://api.github.com/users/peterdettman/orgs",
+      "repos_url": "https://api.github.com/users/peterdettman/repos",
+      "events_url": "https://api.github.com/users/peterdettman/events%7B/privacy%7D",
+      "received_events_url": "https://api.github.com/users/peterdettman/received_events",
+      "type": "User",
+      "site_admin": false,
+      "name": null,
+      "patch_url": null
+    },
+    "body": "# Bundled multi-point multiplication\n\n## Summary\n\nBelow the Pippenger threshold, `secp256k1_ecmult_multi_var` currently uses Strauss' algorithm: a wNAF table of odd multiples for every point. This PR takes the points six at a time instead and gives each such *bundle* one table of subset sums. The main loop does the same number of additions, but the tables are cheaper to build and smaller, and the scalar recoding is close to free.\n\n- 15% to 18% faster than `strauss_wnaf` once there are three bundles, and 12% to 15% with one. A call that leaves five points over loses part of that: 7% to 10% at eleven points, the worst case (see Benchmarks)\n- about 58% of the scratch space per point: 846 bytes against 1452 on 64-bit\n- the crossover with Pippenger's algorithm moves from 88 points to 181, so calls of 88 to 180 points gain up to 12% over what they get today\n- zero scalars and points at infinity need no special handling in a bundle\n\n## The idea\n\nSplit every scalar with lambda, as now, into two *halves*; call the plain halves and the lambda halves the two *sides*. Take `ECMULT_BUNDLE_SIZE` = 6 points as a *bundle*. Its first point is the *anchor*, the other five are *followers*. On each side, recode the bundle's six halves together into `ECMULT_BUNDLE_BITS` = 130 *positions* so that at every position\n\n- the anchor's digit is +1 or -1, never zero, and\n- each follower's digit is either zero or equal to the anchor's.\n\nAt one position on one side the bundle then contributes\n\n    sign * (anchor + some subset of the followers)\n\nwhich is an entry of a 32-entry *table* of subset sums, or its negation. A *bundle index* is one byte that names it: a sign bit over the 5-bit number of the table entry. The main loop runs 130 positions, and at each one spends two lookups and two additions per bundle, one per side. The lambda side uses the same table with x multiplied by beta.\n\nPoints that do not fill a bundle (at most five per call, see batches below) are handled as in Strauss' algorithm, exactly as today, in the same loop.\n\n## Terms\n\n| term | meaning |\n| --- | --- |\n| bundle | `ECMULT_BUNDLE_SIZE` points served by one table |\n| anchor, follower | a bundle's first point; each of the others |\n| half, side | an output of `scalar_split_lambda`; the plain or the lambda halves taken together |\n| position | one of the `ECMULT_BUNDLE_BITS` doublings of the main loop |\n| bundle index | a byte per bundle per side per position: anchor's sign, then one table-entry bit per follower |\n| digit | a scalar's signed digit at a position (+1, -1 or 0), as in the two conditions above |\n| table | the 2^(SIZE-1) subset sums of a bundle that contain its anchor |\n| chain | the sequence of additions that builds the tables, whose z ratios give one common z |\n| points left over | those that do not fill a bundle; they are handled as in Strauss' algorithm |\n\n## Why it is faster\n\nPer six points, against six points in Strauss' algorithm at `WINDOW_A` = 5:\n\n| | bundle | Strauss |\n| --- | --- | --- |\n| main loop additions | 260 | about 258 |\n| table build | 31 additions, 32 normalizations | 42 additions, 6 doublings, 48 normalizations |\n| recoding | 6 splits, a few word operations each | 6 splits, 12 wNAF recodings |\n| tables and indices (or wNAF digits) | 4356 bytes | 7752 bytes |\n\n## Benchmarks\n\n`bench_ecmult`-style runs of n points plus G, microseconds per point, lower is better. i7-12700H, one P-core, clock fixed at 2.3 GHz (turbo and hyper-threading off), process pinned at high priority. Each figure is the minimum over six alternating rounds of ten runs each; rounds agree to within 0.7%.\n\nAgainst `strauss_wnaf`:\n\n| points | gcc 16.1 `-O2`: Strauss | bundle | change | clang 22.1 `-O2`: Strauss | bundle | change |\n| --- | --- | --- | --- | --- | --- | --- |\n| 6 | 16.68 | 14.59 | -12.5% | 18.32 | 15.65 | -14.6% |\n| 11 | 16.13 | 14.96 | -7.2% | 17.81 | 16.12 | -9.5% |\n| 12 | 16.07 | 13.80 | -14.1% | 17.76 | 14.83 | -16.5% |\n| 17 | 15.81 | 14.24 | -10.0% | 17.52 | 15.37 | -12.3% |\n| 18 | 15.80 | 13.50 | -14.6% | 17.48 | 14.50 | -17.0% |\n| 24 | 15.67 | 13.31 | -15.1% | 17.31 | 14.36 | -17.1% |\n| 48 | 15.47 | 13.08 | -15.4% | 17.07 | 14.12 | -17.3% |\n| 96 | 15.36 | 12.96 | -15.6% | 16.89 | 13.97 | -17.3% |\n| 144 | 15.33 | 12.88 | -16.0% | 16.81 | 13.91 | -17.2% |\n| 180 | 15.34 | 12.88 | -16.0% | 16.80 | 13.88 | -17.4% |\n\nBelow six points the code path is unchanged and the two columns agree to 0.1%. The rows for 11 and 17 are the worst cases, one bundle or two with five points left over at Strauss' cost.\n\nAgainst `pippenger_wnaf`, which is what `secp256k1_ecmult_multi_var` uses today from 88 points:\n\n| points | gcc: Pippenger | bundle | change | clang: Pippenger | bundle | change |\n| --- | --- | --- | --- | --- | --- | --- |\n| 96 | 14.62 | 12.96 | -11.4% | 15.91 | 13.97 | -12.2% |\n| 120 | 14.01 | 12.92 | -7.8% | 15.22 | 13.93 | -8.5% |\n| 144 | 13.62 | 12.88 | -5.4% | 14.84 | 13.91 | -6.2% |\n| 168 | 13.12 | 12.89 | -1.8% | 14.30 | 13.89 | -2.9% |\n| 180 | 12.89 | 12.88 | -0.0% | 14.06 | 13.88 | -1.3% |\n| 192 | 12.71 | 12.87 | +1.3% | 13.85 | 13.86 | +0.1% |\n| 204 | 12.56 | 12.85 | +2.3% | 13.69 | 13.84 | +1.1% |\n\nThe two are equal at about 180 points with gcc and a little past 190 with clang; sweeps at every third and sixth point, made when the threshold was chosen, put the crossovers at 181 and 194. `ECMULT_PIPPENGER_THRESHOLD` is set to 181, the lower of the two, which also gives Pippenger's algorithm some credit for the smaller scratch space it needs. This is one machine and two compilers; the value will need tuning on more hardware. For comparison, on this machine Strauss and Pippenger are equal at about 77 points (gcc) and 74 (clang), against the 88 in the source.\n\n## What is and is not new\n\nThe representation is the sign-aligned column form (GLV-SAC) of Faz-Hernandez, Longa and Sanchez (<https://eprint.iacr.org/2013/158>, section 3), also used by FourQ (<https://eprint.iacr.org/2015/565>). There the columns run across the sub-scalars of one multiplication; here they run across the points of a bundle, separately on each side of the lambda split.\n\nTwo things differ from those papers:\n\n- The recoding is closed form. With `u` the anchor's half and `f` a follower's, both as signed integers, the follower's presence mask is `~((f + ~u) ^ u)`: one addition and one XNOR per follower per side, where the papers run a loop over the positions. (Literature search for this form is still owed before claiming it.)\n- 130 positions rather than 129 are needed, because secp256k1's split halves reach 0.635 * 2^128 and an anchor's and a follower's together must stay below 2^129.\n\n## Commits\n\n1. `secp256k1_ge_z`: an affine point together with the z of the isomorphic curve it is on, valid at infinity too. It is the accumulator for a chain of additions that must keep its z ratios across points at infinity, which a `secp256k1_gej` cannot do.\n2. The bundle table, built in Gray code order: each entry is the previous one plus or minus one input point, so the table is one chain with one live accumulator. All bundles extend the same chain and reach a common z in one backward pass, with no inversion.\n3. The lookups, which define the bundle index.\n4. `secp256k1_hscalar`: a 160-bit two's complement integer. Split halves are small signed integers stored as residues mod n; this is them as integers, so the recoding is plain word arithmetic.\n5. The recoding.\n6. The main loop over whole bundles and G. Its comment carries the outline and the cost counts.\n7. Points left over handled as in Strauss' algorithm, in the same loop.\n8. The batch function over a scratch space, a `bundle` mode for `bench_ecmult`, tests.\n9. `secp256k1_ecmult_multi_var` uses it where it used Strauss.\n10. Batches are sized for bundles and made of whole bundles, so only a call's last batch has points left over. A scratch space too small for one bundle still gets Strauss' algorithm.\n11. `ECMULT_PIPPENGER_THRESHOLD` goes from 88 to 181.\n\n## Degenerate inputs\n\nA subset sum can be the point at infinity even when no input is (a follower equal to the anchor's negation, or chosen inputs deeper in), so this is the first table in the library whose entries may be infinite. The chain passes through such entries with a ratio of 1, the entry is stored as an ordinary infinite `secp256k1_ge`, and the lookups carry the flag. The exhaustive tests run the whole algorithm over the small test groups (orders 7, 13 and 199), where a subset sum vanishes one time in the group order and so the tables do hold infinities.\n\n## Notes\n\nExtensive use of Claude Code throughout, in particular producing this final reorganization of the branch.\n",
+    "labels": [
+      {
+        "id": 4975389731,
+        "node_id": "LA_kwDOAP4Jqs8AAAABKI5sIw",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/labels/performance",
+        "name": "performance",
+        "description": "",
+        "color": "DE3CCC",
+        "default": false
+      }
+    ],
+    "created_at": "2026-11-12T18:52:44Z",
+    "updated_at": "2026-11-16T00:41:13Z",
+    "mergeable": true,
+    "mergeable_state": "unstable",
+    "merged": false,
+    "merge_commit_sha": "71ef95f12c33f4f75377119498e079a3fff76f22",
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "rebaseable": true,
+    "head": {
+      "label": "peterdettman:ecmult_bundles",
+      "ref": "ecmult_bundles",
+      "sha": "d22cc578baeb22bae20f839e8613bbc427735fd4",
+      "user": {
+        "login": "peterdettman",
+        "id": 3423981,
+        "node_id": "MDQ6VXNlcjM0MjM5ODE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3423981?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/peterdettman",
+        "html_url": "https://github.com/peterdettman",
+        "followers_url": "https://api.github.com/users/peterdettman/followers",
+        "following_url": "https://api.github.com/users/peterdettman/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/peterdettman/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/peterdettman/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/peterdettman/subscriptions",
+        "organizations_url": "https://api.github.com/users/peterdettman/orgs",
+        "repos_url": "https://api.github.com/users/peterdettman/repos",
+        "events_url": "https://api.github.com/users/peterdettman/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/peterdettman/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "repo": {
+        "id": 19929656,
+        "node_id": "MDEwOlJlcG9zaXRvcnkxOTkyOTY1Ng==",
+        "name": "secp256k1",
+        "full_name": "peterdettman/secp256k1",
+        "owner": {
+          "login": "peterdettman",
+          "id": 3423981,
+          "node_id": "MDQ6VXNlcjM0MjM5ODE=",
+          "avatar_url": "https://avatars.githubusercontent.com/u/3423981?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/peterdettman",
+          "html_url": "https://github.com/peterdettman",
+          "followers_url": "https://api.github.com/users/peterdettman/followers",
+          "following_url": "https://api.github.com/users/peterdettman/following%7B/other_user%7D",
+          "gists_url": "https://api.github.com/users/peterdettman/gists%7B/gist_id%7D",
+          "starred_url": "https://api.github.com/users/peterdettman/starred%7B/owner%7D%7B/repo%7D",
+          "subscriptions_url": "https://api.github.com/users/peterdettman/subscriptions",
+          "organizations_url": "https://api.github.com/users/peterdettman/orgs",
+          "repos_url": "https://api.github.com/users/peterdettman/repos",
+          "events_url": "https://api.github.com/users/peterdettman/events%7B/privacy%7D",
+          "received_events_url": "https://api.github.com/users/peterdettman/received_events",
+          "type": "User",
+          "site_admin": false,
+          "name": null,
+          "patch_url": null
+        },
+        "private": false,
+        "html_url": "https://github.com/peterdettman/secp256k1",
+        "description": "Optimized C library for EC operations on curve secp256k1",
+        "fork": true,
+        "url": "https://api.github.com/repos/peterdettman/secp256k1",
+        "archive_url": "https://api.github.com/repos/peterdettman/secp256k1/%7Barchive_format%7D%7B/ref%7D",
+        "assignees_url": "https://api.github.com/repos/peterdettman/secp256k1/assignees%7B/user%7D",
+        "blobs_url": "https://api.github.com/repos/peterdettman/secp256k1/git/blobs%7B/sha%7D",
+        "branches_url": "https://api.github.com/repos/peterdettman/secp256k1/branches%7B/branch%7D",
+        "collaborators_url": "https://api.github.com/repos/peterdettman/secp256k1/collaborators%7B/collaborator%7D",
+        "comments_url": "https://api.github.com/repos/peterdettman/secp256k1/comments%7B/number%7D",
+        "commits_url": "https://api.github.com/repos/peterdettman/secp256k1/commits%7B/sha%7D",
+        "compare_url": "https://api.github.com/repos/peterdettman/secp256k1/compare/%7Bbase%7D...%7Bhead%7D",
+        "contents_url": "https://api.github.com/repos/peterdettman/secp256k1/contents/%7B+path%7D",
+        "contributors_url": "https://api.github.com/repos/peterdettman/secp256k1/contributors",
+        "deployments_url": "https://api.github.com/repos/peterdettman/secp256k1/deployments",
+        "downloads_url": "https://api.github.com/repos/peterdettman/secp256k1/downloads",
+        "events_url": "https://api.github.com/repos/peterdettman/secp256k1/events",
+        "forks_url": "https://api.github.com/repos/peterdettman/secp256k1/forks",
+        "git_commits_url": "https://api.github.com/repos/peterdettman/secp256k1/git/commits%7B/sha%7D",
+        "git_refs_url": "https://api.github.com/repos/peterdettman/secp256k1/git/refs%7B/sha%7D",
+        "git_tags_url": "https://api.github.com/repos/peterdettman/secp256k1/git/tags%7B/sha%7D",
+        "git_url": "git://github.com/peterdettman/secp256k1.git",
+        "issue_comment_url": "https://api.github.com/repos/peterdettman/secp256k1/issues/comments%7B/number%7D",
+        "issue_events_url": "https://api.github.com/repos/peterdettman/secp256k1/issues/events%7B/number%7D",
+        "issues_url": "https://api.github.com/repos/peterdettman/secp256k1/issues%7B/number%7D",
+        "keys_url": "https://api.github.com/repos/peterdettman/secp256k1/keys%7B/key_id%7D",
+        "labels_url": "https://api.github.com/repos/peterdettman/secp256k1/labels%7B/name%7D",
+        "languages_url": "https://api.github.com/repos/peterdettman/secp256k1/languages",
+        "merges_url": "https://api.github.com/repos/peterdettman/secp256k1/merges",
+        "milestones_url": "https://api.github.com/repos/peterdettman/secp256k1/milestones%7B/number%7D",
+        "notifications_url": "https://api.github.com/repos/peterdettman/secp256k1/notifications%7B?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/peterdettman/secp256k1/pulls%7B/number%7D",
+        "releases_url": "https://api.github.com/repos/peterdettman/secp256k1/releases%7B/id%7D",
+        "ssh_url": "git@github.com:peterdettman/secp256k1.git",
+        "stargazers_url": "https://api.github.com/repos/peterdettman/secp256k1/stargazers",
+        "statuses_url": "https://api.github.com/repos/peterdettman/secp256k1/statuses/%7Bsha%7D",
+        "subscribers_url": "https://api.github.com/repos/peterdettman/secp256k1/subscribers",
+        "subscription_url": "https://api.github.com/repos/peterdettman/secp256k1/subscription",
+        "tags_url": "https://api.github.com/repos/peterdettman/secp256k1/tags",
+        "teams_url": "https://api.github.com/repos/peterdettman/secp256k1/teams",
+        "trees_url": "https://api.github.com/repos/peterdettman/secp256k1/git/trees%7B/sha%7D",
+        "clone_url": "https://github.com/peterdettman/secp256k1.git",
+        "hooks_url": "https://api.github.com/repos/peterdettman/secp256k1/hooks",
+        "svn_url": "https://github.com/peterdettman/secp256k1",
+        "language": "C",
+        "forks_count": 0,
+        "stargazers_count": 1,
+        "watchers_count": 1,
+        "size": 13717,
+        "default_branch": "master",
+        "open_issues_count": 0,
+        "is_template": false,
+        "topics": [],
+        "has_issues": false,
+        "has_projects": true,
+        "has_wiki": true,
+        "has_pages": false,
+        "has_downloads": false,
+        "archived": false,
+        "disabled": false,
+        "visibility": "public",
+        "pushed_at": "2026-11-12T18:06:55Z",
+        "created_at": "2014-05-19T04:58:16Z",
+        "updated_at": "2026-10-07T06:58:46Z",
+        "allow_forking": true,
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "node_id": "MDc6TGljZW5zZTEz",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "html_url": null,
+          "description": null,
+          "implementation": null,
+          "permissions": null,
+          "conditions": null,
+          "limitations": null,
+          "body": null,
+          "featured": null
+        }
+      }
+    },
+    "base": {
+      "label": "bitcoin-core:master",
+      "ref": "master",
+      "sha": "f43a3453c325cae52743fa14570a4fd660f3f222",
+      "user": {
+        "login": "bitcoin-core",
+        "id": 13464320,
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjEzNDY0MzIw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/13464320?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/bitcoin-core",
+        "html_url": "https://github.com/bitcoin-core",
+        "followers_url": "https://api.github.com/users/bitcoin-core/followers",
+        "following_url": "https://api.github.com/users/bitcoin-core/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/bitcoin-core/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/bitcoin-core/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/bitcoin-core/subscriptions",
+        "organizations_url": "https://api.github.com/users/bitcoin-core/orgs",
+        "repos_url": "https://api.github.com/users/bitcoin-core/repos",
+        "events_url": "https://api.github.com/users/bitcoin-core/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/bitcoin-core/received_events",
+        "type": "Organization",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "repo": {
+        "id": 16648618,
+        "node_id": "MDEwOlJlcG9zaXRvcnkxNjY0ODYxOA==",
+        "name": "secp256k1",
+        "full_name": "bitcoin-core/secp256k1",
+        "owner": {
+          "login": "bitcoin-core",
+          "id": 13464320,
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjEzNDY0MzIw",
+          "avatar_url": "https://avatars.githubusercontent.com/u/13464320?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/bitcoin-core",
+          "html_url": "https://github.com/bitcoin-core",
+          "followers_url": "https://api.github.com/users/bitcoin-core/followers",
+          "following_url": "https://api.github.com/users/bitcoin-core/following%7B/other_user%7D",
+          "gists_url": "https://api.github.com/users/bitcoin-core/gists%7B/gist_id%7D",
+          "starred_url": "https://api.github.com/users/bitcoin-core/starred%7B/owner%7D%7B/repo%7D",
+          "subscriptions_url": "https://api.github.com/users/bitcoin-core/subscriptions",
+          "organizations_url": "https://api.github.com/users/bitcoin-core/orgs",
+          "repos_url": "https://api.github.com/users/bitcoin-core/repos",
+          "events_url": "https://api.github.com/users/bitcoin-core/events%7B/privacy%7D",
+          "received_events_url": "https://api.github.com/users/bitcoin-core/received_events",
+          "type": "Organization",
+          "site_admin": false,
+          "name": null,
+          "patch_url": null
+        },
+        "private": false,
+        "html_url": "https://github.com/bitcoin-core/secp256k1",
+        "description": "Optimized C library for EC operations on curve secp256k1",
+        "fork": false,
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1",
+        "archive_url": "https://api.github.com/repos/bitcoin-core/secp256k1/%7Barchive_format%7D%7B/ref%7D",
+        "assignees_url": "https://api.github.com/repos/bitcoin-core/secp256k1/assignees%7B/user%7D",
+        "blobs_url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/blobs%7B/sha%7D",
+        "branches_url": "https://api.github.com/repos/bitcoin-core/secp256k1/branches%7B/branch%7D",
+        "collaborators_url": "https://api.github.com/repos/bitcoin-core/secp256k1/collaborators%7B/collaborator%7D",
+        "comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/comments%7B/number%7D",
+        "commits_url": "https://api.github.com/repos/bitcoin-core/secp256k1/commits%7B/sha%7D",
+        "compare_url": "https://api.github.com/repos/bitcoin-core/secp256k1/compare/%7Bbase%7D...%7Bhead%7D",
+        "contents_url": "https://api.github.com/repos/bitcoin-core/secp256k1/contents/%7B+path%7D",
+        "contributors_url": "https://api.github.com/repos/bitcoin-core/secp256k1/contributors",
+        "deployments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/deployments",
+        "downloads_url": "https://api.github.com/repos/bitcoin-core/secp256k1/downloads",
+        "events_url": "https://api.github.com/repos/bitcoin-core/secp256k1/events",
+        "forks_url": "https://api.github.com/repos/bitcoin-core/secp256k1/forks",
+        "git_commits_url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits%7B/sha%7D",
+        "git_refs_url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/refs%7B/sha%7D",
+        "git_tags_url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/tags%7B/sha%7D",
+        "git_url": "git://github.com/bitcoin-core/secp256k1.git",
+        "issue_comment_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments%7B/number%7D",
+        "issue_events_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events%7B/number%7D",
+        "issues_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues%7B/number%7D",
+        "keys_url": "https://api.github.com/repos/bitcoin-core/secp256k1/keys%7B/key_id%7D",
+        "labels_url": "https://api.github.com/repos/bitcoin-core/secp256k1/labels%7B/name%7D",
+        "languages_url": "https://api.github.com/repos/bitcoin-core/secp256k1/languages",
+        "merges_url": "https://api.github.com/repos/bitcoin-core/secp256k1/merges",
+        "milestones_url": "https://api.github.com/repos/bitcoin-core/secp256k1/milestones%7B/number%7D",
+        "notifications_url": "https://api.github.com/repos/bitcoin-core/secp256k1/notifications%7B?since,all,participating}",
+        "pulls_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls%7B/number%7D",
+        "releases_url": "https://api.github.com/repos/bitcoin-core/secp256k1/releases%7B/id%7D",
+        "ssh_url": "git@github.com:bitcoin-core/secp256k1.git",
+        "stargazers_url": "https://api.github.com/repos/bitcoin-core/secp256k1/stargazers",
+        "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/%7Bsha%7D",
+        "subscribers_url": "https://api.github.com/repos/bitcoin-core/secp256k1/subscribers",
+        "subscription_url": "https://api.github.com/repos/bitcoin-core/secp256k1/subscription",
+        "tags_url": "https://api.github.com/repos/bitcoin-core/secp256k1/tags",
+        "teams_url": "https://api.github.com/repos/bitcoin-core/secp256k1/teams",
+        "trees_url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees%7B/sha%7D",
+        "clone_url": "https://github.com/bitcoin-core/secp256k1.git",
+        "hooks_url": "https://api.github.com/repos/bitcoin-core/secp256k1/hooks",
+        "svn_url": "https://github.com/bitcoin-core/secp256k1",
+        "language": "C",
+        "forks_count": 1178,
+        "stargazers_count": 2508,
+        "watchers_count": 2508,
+        "size": 13290,
+        "default_branch": "master",
+        "open_issues_count": 181,
+        "is_template": false,
+        "topics": [],
+        "has_issues": true,
+        "has_projects": true,
+        "has_wiki": false,
+        "has_pages": false,
+        "has_downloads": false,
+        "archived": false,
+        "disabled": false,
+        "visibility": "public",
+        "pushed_at": "2026-11-13T13:22:52Z",
+        "created_at": "2014-02-08T17:30:06Z",
+        "updated_at": "2026-11-14T12:08:53Z",
+        "allow_forking": true,
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "node_id": "MDc6TGljZW5zZTEz",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "html_url": null,
+          "description": null,
+          "implementation": null,
+          "permissions": null,
+          "conditions": null,
+          "limitations": null,
+          "body": null,
+          "featured": null
+        }
+      }
+    },
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1994"
+      }
+    },
+    "author_association": "CONTRIBUTOR",
+    "draft": false,
+    "additions": 1514,
+    "deletions": 6,
+    "changed_files": 6,
+    "commits": 11,
+    "review_comments": 0,
+    "comments": 3
+  },
+  "events": [
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDFkOTdlZGZlZjNjYzc0NDdjYmJlYjk2Y2NiZjZlMjViM2I0NGY5Yzc",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7",
+      "tree": {
+        "sha": "b107a6e31895d77724a4d5a54ba9adabd3339b6c",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/b107a6e31895d77724a4d5a54ba9adabd3339b6c"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f43a3453c325cae52743fa14570a4fd660f3f222",
+          "sha": "f43a3453c325cae52743fa14570a4fd660f3f222",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f43a3453c325cae52743fa14570a4fd660f3f222"
+        }
+      ],
+      "message": "group: add secp256k1_ge_z, an affine point with the z of its curve\n\nA table of combinations of several points can be built as one chain of\nadditions whose z ratios bring every entry to a common z afterwards, as\nis done for the odd multiples of a single point. Unlike those multiples,\ncombinations can be infinite, and secp256k1_gej_add_ge_var cannot carry\na chain across an infinity: it refuses an infinite input when asked for\na ratio, and reports a vanishing sum with a zero ratio.\n\nsecp256k1_ge_z holds an affine point together with the z of the\nisomorphic curve it is on, which stays defined when the point is\ninfinite. secp256k1_ge_z_add_ge_var adds an affine point to it and\nalways reports a usable ratio. secp256k1_ge_z_set_infinity and\nsecp256k1_ge_z_verify complete the type.\n\nThe tests compare both coordinates of each result. test_gej_eq_strict\nis added for that, since secp256k1_gej_eq_var cannot tell a wrong y.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:09Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:43:25Z"
+      },
+      "sha": "1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGQyNTY4OWJhY2JiNTJmMDAxM2U5ZWJiOWZhMzhlNWJkY2M1NzlhYWI",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/d25689bacbb52f0013e9ebb9fa38e5bdcc579aab",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/d25689bacbb52f0013e9ebb9fa38e5bdcc579aab",
+      "tree": {
+        "sha": "9c0456349d6d906ed1889be0620988c157aaafd8",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/9c0456349d6d906ed1889be0620988c157aaafd8"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7",
+          "sha": "1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/1d97edfef3cc7447cbbeb96ccbf6e25b3b44f9c7"
+        }
+      ],
+      "message": "ecmult: build a bundle's table of subset sums as a Gray code chain\n\nA bundle is a group of ECMULT_BUNDLE_SIZE = 6 points served by one\ntable. Its scalars will be recoded so that the only combinations asked\nof it are a sign times the sum of its first point, the anchor, and a\nsubset of the others, so the table holds the subset sums that contain\nthe anchor and a negative sign is applied at lookup.\n\nIn Gray code order each entry is the previous one plus or minus an\ninput point. The table is then one chain of mixed additions with a\nsingle accumulator, a secp256k1_ge_z since an entry can be infinite,\nand the chain's z ratios bring every entry to a common z. Successive\nbundles extend the same chain, and\nsecp256k1_ecmult_bundle_table_set_globalz walks it back from the end.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:09Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:45:19Z"
+      },
+      "sha": "d25689bacbb52f0013e9ebb9fa38e5bdcc579aab"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDZkMzE4YTNmMTA4MzcxMWI3YTZhNWQ2ZGYzMjc0Mjg0Mzk3ZTMxZjI",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/6d318a3f1083711b7a6a5d6df3274284397e31f2",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/6d318a3f1083711b7a6a5d6df3274284397e31f2",
+      "tree": {
+        "sha": "e0fa5823ea750d846e6c2994d93756af597fcb6b",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/e0fa5823ea750d846e6c2994d93756af597fcb6b"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/d25689bacbb52f0013e9ebb9fa38e5bdcc579aab",
+          "sha": "d25689bacbb52f0013e9ebb9fa38e5bdcc579aab",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/d25689bacbb52f0013e9ebb9fa38e5bdcc579aab"
+        }
+      ],
+      "message": "ecmult: add the bundle table lookups, and with them the bundle index\n\nA bundle index is the byte that selects what a bundle contributes: the\nnumber of a table entry, one bit per follower, under a sign bit for the\nanchor. secp256k1_ecmult_bundle_table_get_ge resolves one.\nsecp256k1_ecmult_bundle_table_get_ge_lambda does the same for the\nlambda multiples, which share the table and differ only in x;\nsecp256k1_ecmult_bundle_table_lambda_x prepares those x coordinates.\n\nAn entry of a bundle table can be infinite, so the lambda lookup\ncarries the infinity flag, which secp256k1_ecmult_table_get_ge_lambda\nhas no need to do.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:45:59Z"
+      },
+      "sha": "6d318a3f1083711b7a6a5d6df3274284397e31f2"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGVhZDBmNjdlMjRmZTI3NDExYmM3ZmFlODA2OTUyZjZhMzQ3ZGY2OGQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/ead0f67e24fe27411bc7fae806952f6a347df68d",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/ead0f67e24fe27411bc7fae806952f6a347df68d",
+      "tree": {
+        "sha": "e77d55ba91be41d12d9f49d5bedd6137d52ff6c9",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/e77d55ba91be41d12d9f49d5bedd6137d52ff6c9"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/6d318a3f1083711b7a6a5d6df3274284397e31f2",
+          "sha": "6d318a3f1083711b7a6a5d6df3274284397e31f2",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/6d318a3f1083711b7a6a5d6df3274284397e31f2"
+        }
+      ],
+      "message": "ecmult: add secp256k1_hscalar, a lambda split half as a signed integer\n\nThe halves that secp256k1_scalar_split_lambda produces are small signed\nintegers held as residues mod n. secp256k1_hscalar is such a half as\nthe integer it is, 160 bits of two's complement, so that a recoding can\nadd halves, complement and XOR them and read their bits with plain word\narithmetic.\n\nThe conversion is a conditional addition of 2^256 - n keyed on the\nscalar's top bit. Under VERIFY the words dropped are checked to be sign\nextension.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:46:48Z"
+      },
+      "sha": "ead0f67e24fe27411bc7fae806952f6a347df68d"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDAyYjJjMmM3NzJiYmNkYWZkM2Q1YTY0YjUyYmI2ODdmMzYzNjA2Y2E",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/02b2c2c772bbcdafd3d5a64b52bb687f363606ca",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/02b2c2c772bbcdafd3d5a64b52bb687f363606ca",
+      "tree": {
+        "sha": "1ec898cd52c9c736d21e96c927f061d28a23edbf",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/1ec898cd52c9c736d21e96c927f061d28a23edbf"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/ead0f67e24fe27411bc7fae806952f6a347df68d",
+          "sha": "ead0f67e24fe27411bc7fae806952f6a347df68d",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/ead0f67e24fe27411bc7fae806952f6a347df68d"
+        }
+      ],
+      "message": "ecmult: recode a bundle's scalars into a stream of bundle indices\n\nEach scalar is split by lambda, and on each side of the split the\nbundle's halves are recoded together into ECMULT_BUNDLE_BITS positions:\nthe anchor's coefficient is +1 or -1 at every position, and each\nfollower's is zero or the anchor's. A position is then a sign and a\nsubset of the followers, which is a bundle index as the table lookups\ntake it.\n\nWith the halves as half-scalars, the anchor's signs are the bits of its\nhalf u in two's complement, the top one inverted. They denote 2*u + 1,\nso the anchor's scalar q is first adjusted to (q + K)/2 with\nK = -(1 + lambda), which is the scalar offsetting of\nsecp256k1_ecmult_const_gej. A follower's presence mask comes in closed\nform, ~((f + ~u) ^ u) for its half f: one addition and one XNOR, with\nno pass over the positions.\n\n130 positions are needed rather than 129, the halves of a split\nreaching 0.6354*2^128 and f + ~u having to fit in two's complement of\nthat many bits.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:47:59Z"
+      },
+      "sha": "02b2c2c772bbcdafd3d5a64b52bb687f363606ca"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGY0NzNiMmUwNjNhNWFlNTIxOWIxMGNlYjgzMDJlMDZjZjM5ZWZkZmU",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f473b2e063a5ae5219b10ceb8302e06cf39efdfe",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f473b2e063a5ae5219b10ceb8302e06cf39efdfe",
+      "tree": {
+        "sha": "78a623f567d0f43e66ca6bff5244ab43d9ed5a2f",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/78a623f567d0f43e66ca6bff5244ab43d9ed5a2f"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/02b2c2c772bbcdafd3d5a64b52bb687f363606ca",
+          "sha": "02b2c2c772bbcdafd3d5a64b52bb687f363606ca",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/02b2c2c772bbcdafd3d5a64b52bb687f363606ca"
+        }
+      ],
+      "message": "ecmult: add bundled multi-point multiplication over whole bundles\n\nsecp256k1_ecmult_bundle_multi puts the pieces together: recode every\nbundle's scalars, build every bundle's table on one chain and bring\nthem to a common z, then run ECMULT_BUNDLE_BITS positions with one\nlookup and one addition per bundle on each side of the lambda split.\nG is handled as in Strauss' algorithm, in the same loop.\n\nThe main loop does as many additions as Strauss' algorithm would for\nthe same points. The gain is in the tables, which take fewer additions\nand normalizations to build and, with the indices, little more than\nhalf the space, and in the recoding. The function's comment has the\noutline of the method and the counts.\n\nFor now the number of points has to be a multiple of\nECMULT_BUNDLE_SIZE.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:49:27Z"
+      },
+      "sha": "f473b2e063a5ae5219b10ceb8302e06cf39efdfe"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGQxMzQ3ODhmNmE2OWU4MDU0YjIxNTAwZTVjN2M4NDIxMjM5NmRkZTc",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/d134788f6a69e8054b21500e5c7c84212396dde7",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/d134788f6a69e8054b21500e5c7c84212396dde7",
+      "tree": {
+        "sha": "e82b9ae95a94b9e02529e3a50a48ded38436aee0",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/e82b9ae95a94b9e02529e3a50a48ded38436aee0"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/f473b2e063a5ae5219b10ceb8302e06cf39efdfe",
+          "sha": "f473b2e063a5ae5219b10ceb8302e06cf39efdfe",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/f473b2e063a5ae5219b10ceb8302e06cf39efdfe"
+        }
+      ],
+      "message": "ecmult: handle points that do not fill a bundle as in Strauss' algorithm\n\nsecp256k1_ecmult_bundle_multi now accepts any number of points from\none bundle up. The ones left over, secp256k1_ecmult_bundle_remainder\nof them, get tables of odd multiples and wNAF digits as in Strauss'\nalgorithm, on the same chain as the bundles' tables\n(secp256k1_ecmult_bundle_chain_set_globalz) and in the same main loop,\nso they cost what they would have cost there.\n\nBundles are never partly filled: a bundle costs the main loop the same\nwhether full or not, so each missing point puts it further behind\nStrauss' algorithm.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:50:51Z"
+      },
+      "sha": "d134788f6a69e8054b21500e5c7c84212396dde7"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDk2NjMzZWYyMTE1OWI2MjA1YzIzNWFhMTdmMDFhMjVkODU2OThmZGU",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/96633ef21159b6205c235aa17f01a25d85698fde",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/96633ef21159b6205c235aa17f01a25d85698fde",
+      "tree": {
+        "sha": "446d2f0d7559695d128409366a9840677e973179",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/446d2f0d7559695d128409366a9840677e973179"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/d134788f6a69e8054b21500e5c7c84212396dde7",
+          "sha": "d134788f6a69e8054b21500e5c7c84212396dde7",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/d134788f6a69e8054b21500e5c7c84212396dde7"
+        }
+      ],
+      "message": "ecmult: add a batch function for bundled multiplication\n\nsecp256k1_ecmult_bundle_batch is the counterpart of\nsecp256k1_ecmult_strauss_batch: it takes points from a callback,\nallocates the bundle tables, indices and the leftover points' wNAF\nstate on the scratch space, and runs secp256k1_ecmult_bundle_multi.\nWith fewer points than fill one bundle, or if an allocation fails, the\nbatch goes to Strauss' algorithm.\n\nNothing selects it yet. It is added to the multi-point tests alongside\nthe other batch functions and to bench_ecmult as the bundle mode, and\nthe exhaustive tests run it over the small groups, where a bundle's\nsubset sums vanish often enough for the tables to hold infinities.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:53:19Z"
+      },
+      "sha": "96633ef21159b6205c235aa17f01a25d85698fde"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGI3Njc2ZTE0MGVkNmVmOGZlZDg5NzUxOGI4ZjZlZDQxOTMxOWVjMDA",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/b7676e140ed6ef8fed897518b8f6ed419319ec00",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/b7676e140ed6ef8fed897518b8f6ed419319ec00",
+      "tree": {
+        "sha": "02039a3dc0b09bd9da53ba8df5c7ada5abcf5402",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/02039a3dc0b09bd9da53ba8df5c7ada5abcf5402"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/96633ef21159b6205c235aa17f01a25d85698fde",
+          "sha": "96633ef21159b6205c235aa17f01a25d85698fde",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/96633ef21159b6205c235aa17f01a25d85698fde"
+        }
+      ],
+      "message": "ecmult: use the bundled algorithm from secp256k1_ecmult_multi_var\n\nBelow the Pippenger threshold, secp256k1_ecmult_multi_var now calls\nsecp256k1_ecmult_bundle_batch where it called\nsecp256k1_ecmult_strauss_batch. Batches are still sized as for\nStrauss' algorithm, which is what a batch falls back to when it has\nfewer points than one bundle or does not fit.\n\nThe exhaustive bundle test now goes through secp256k1_ecmult_multi_var\nas well, and the bench_ecmult help text names the new default.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T12:54:55Z"
+      },
+      "sha": "b7676e140ed6ef8fed897518b8f6ed419319ec00"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDA3YmIxYzUxODgyOTcxNTJhYTNjMGI3MzU4MTU5YTk0NzA4ZDE1ZGE",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/07bb1c5188297152aa3c0b7358159a94708d15da",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/07bb1c5188297152aa3c0b7358159a94708d15da",
+      "tree": {
+        "sha": "f696b1109eddff8c3e89dc985f1a4f7b9260e16a",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/f696b1109eddff8c3e89dc985f1a4f7b9260e16a"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/b7676e140ed6ef8fed897518b8f6ed419319ec00",
+          "sha": "b7676e140ed6ef8fed897518b8f6ed419319ec00",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/b7676e140ed6ef8fed897518b8f6ed419319ec00"
+        }
+      ],
+      "message": "ecmult: size batches for the bundled algorithm, in whole bundles\n\nsecp256k1_ecmult_multi_var sized the bundled algorithm's batches as\nfor Strauss' algorithm, which needs about 70% more space per point,\nand split a call into equal batches, each of which could have points\nleft over.\n\nsecp256k1_bundle_scratch_size is what a batch takes, and\nsecp256k1_bundle_max_points a batch size, in whole bundles, such that\nit and every smaller batch fit. Fewer points can need more space, a\npoint left over costing more than a bundled one, so room is set aside\nfor the worst smaller batch. Batch sizes are rounded up to whole\nbundles, so only the last batch of a call has points left over.\n\nWith that, secp256k1_ecmult_bundle_batch no longer falls back to\nStrauss' algorithm when an allocation fails. A scratch space too small\nfor batches to be sized this way still gets Strauss' algorithm, sized\nas before.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T13:01:59Z"
+      },
+      "sha": "07bb1c5188297152aa3c0b7358159a94708d15da"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGQyMmNjNTc4YmFlYjIyYmFlMjBmODM5ZTg2MTNiYmM0Mjc3MzVmZDQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/d22cc578baeb22bae20f839e8613bbc427735fd4",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/d22cc578baeb22bae20f839e8613bbc427735fd4",
+      "tree": {
+        "sha": "705180f2489b8e21ac8a5d22278c3b489a81148c",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/705180f2489b8e21ac8a5d22278c3b489a81148c"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/07bb1c5188297152aa3c0b7358159a94708d15da",
+          "sha": "07bb1c5188297152aa3c0b7358159a94708d15da",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/07bb1c5188297152aa3c0b7358159a94708d15da"
+        }
+      ],
+      "message": "ecmult: raise ECMULT_PIPPENGER_THRESHOLD to 181\n\nThe threshold was the number of points from which Pippenger's\nalgorithm beats Strauss' algorithm. What it now has to beat is the\nbundled algorithm, which is 16% to 18% faster than Strauss' at these\nsizes, so the crossover moves up.\n\nMeasured on an i7-12700H P-core at a fixed 2.3 GHz, with n points and\nG, the two are equal at about 181 points when built with gcc 16.1 -O2\nand at about 194 with clang 22.1 -O2. The lower of the two is taken,\nwhich also gives some credit to Pippenger's algorithm for the smaller\nscratch space it needs. On the same machine Strauss' algorithm and\nPippenger's cross at about 77 points (gcc) and 74 (clang).\n\nThis is one machine and two compilers. The value will need tuning on\nmore hardware.\n\ntest_ecmult_multi_batching runs twice the threshold in points, so it\nnow does about four times the work.",
+      "committer": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-12T18:05:10Z"
+      },
+      "author": {
+        "name": "Peter Dettman",
+        "email": "peter.dettman@gmail.com",
+        "date": "2026-11-10T14:26:12Z"
+      },
+      "sha": "d22cc578baeb22bae20f839e8613bbc427735fd4"
+    },
+    {
+      "event": "referenced",
+      "id": 36051757712,
+      "node_id": "REFE_lADOAP4Jqs8AAAABeuWOWs8AAAAIZNoqkA",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/36051757712",
+      "actor": {
+        "login": "fametrano",
+        "id": 3296421,
+        "node_id": "MDQ6VXNlcjMyOTY0MjE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3296421?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/fametrano",
+        "html_url": "https://github.com/fametrano",
+        "followers_url": "https://api.github.com/users/fametrano/followers",
+        "following_url": "https://api.github.com/users/fametrano/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/fametrano/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/fametrano/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/fametrano/subscriptions",
+        "organizations_url": "https://api.github.com/users/fametrano/orgs",
+        "repos_url": "https://api.github.com/users/fametrano/repos",
+        "events_url": "https://api.github.com/users/fametrano/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/fametrano/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "b52cb2d57fdb87692ef0369c84d55288ce09606e",
+      "commit_url": "https://api.github.com/repos/btclib-org/ecc/commits/b52cb2d57fdb87692ef0369c84d55288ce09606e",
+      "created_at": "2026-11-13T16:45:24Z"
+    },
+    {
+      "event": "referenced",
+      "id": 36056754467,
+      "node_id": "REFE_lADOAP4Jqs8AAAABeuWOWs8AAAAIZSZpIw",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/36056754467",
+      "actor": {
+        "login": "fametrano",
+        "id": 3296421,
+        "node_id": "MDQ6VXNlcjMyOTY0MjE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3296421?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/fametrano",
+        "html_url": "https://github.com/fametrano",
+        "followers_url": "https://api.github.com/users/fametrano/followers",
+        "following_url": "https://api.github.com/users/fametrano/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/fametrano/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/fametrano/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/fametrano/subscriptions",
+        "organizations_url": "https://api.github.com/users/fametrano/orgs",
+        "repos_url": "https://api.github.com/users/fametrano/repos",
+        "events_url": "https://api.github.com/users/fametrano/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/fametrano/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "82830d9eced5beffa95920a74239522181b4cc2c",
+      "commit_url": "https://api.github.com/repos/btclib-org/ecc/commits/82830d9eced5beffa95920a74239522181b4cc2c",
+      "created_at": "2026-11-13T17:38:35Z"
+    },
+    {
+      "event": "commented",
+      "id": 6860832475,
+      "node_id": "IC_kwDOAP4Jqs8AAAABmO_-2w",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/6860832475",
+      "actor": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-13T17:59:23Z",
+      "updated_at": "2026-11-13T17:59:23Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "Does the Pippenger crossover shift on cores with 32 KiB L1D?\n\nOn an i7-8550U (Kaby Lake, 32 KiB L1D, 256 KiB L2, gcc 16.1 -O2), `bench_ecmult` shows a consistent 11–13% drop across whole bundles against `strauss_wnaf`:\n\n- `ecmult_multi_6p_g`: 23.5 us -> 20.9 us (-11.1%)\n- `ecmult_multi_12p_g`: 22.7 us -> 19.8 us (-12.8%)\n\nThe 4612-byte table footprint per 6-point bundle stays entirely resident in L1D across the 130 doublings. All test suites (`exhaustive_tests`, `noverify_tests`, `tests`) pass.\n",
+      "user": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1994#issuecomment-6860832475",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1994"
+    },
+    {
+      "event": "commented",
+      "id": 6874887667,
+      "node_id": "IC_kwDOAP4Jqs8AAAABmcZ18w",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/6874887667",
+      "actor": {
+        "login": "peterdettman",
+        "id": 3423981,
+        "node_id": "MDQ6VXNlcjM0MjM5ODE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3423981?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/peterdettman",
+        "html_url": "https://github.com/peterdettman",
+        "followers_url": "https://api.github.com/users/peterdettman/followers",
+        "following_url": "https://api.github.com/users/peterdettman/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/peterdettman/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/peterdettman/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/peterdettman/subscriptions",
+        "organizations_url": "https://api.github.com/users/peterdettman/orgs",
+        "repos_url": "https://api.github.com/users/peterdettman/repos",
+        "events_url": "https://api.github.com/users/peterdettman/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/peterdettman/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-14T08:59:52Z",
+      "updated_at": "2026-11-14T08:59:52Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "> Does the Pippenger crossover shift on cores with 32 KiB L1D?\r\n\r\nShort answer is I couldn't see cache effects in the below-pippenger regime on my processor, but I am curious to hear feedback/benchmarks from processors with smaller caches - though probably _L2_ is more relevant. Of course the bundles using less of the cache is kinder in a broad sense, so there may be difficult-to-measure benefits not apparent in isolated benchmarking.\r\n\r\nThe crossover is a bit hand-wavy (e.g. compiler-dependent as my benchmarks show). It's also a little more complicated than it first appears because Pippenger uses still less scratch space than bundles (something like half as much per point), but doesn't get faster until some threshold for which 181 is an estimate on my machine only. When scratch space is constrained, then you may need to run multiple sub-batches, and it can look a little weird, because ~80K scratch will be fastest at 84 bundled points per sub-batch, but with ~90K scratch, ~189 points per sub-batch with pippenger. Throughput will be similar. Unless you allocate enough scratch to get to Pippenger (and your batches are large enough), there's not much advantage to going beyond 5 bundles or so (running smaller batches costs a few extra point doubles but a lot less scratch).\r\n\r\nThe place to expect any cache effect would be loading points from the strauss and/or bundle tables in the main loop. The cost of the point addition that goes with each load is going to swamp an L1 miss, and although the table indices are unpredictable, they are still known in plenty of time for the load. I think we could look for a measurable effect when scratch fills _L2_, but it's perhaps academic because using smaller scratch costs little performance unless we are talking tiny numbers.\r\n\r\nBTW, this PR started out as an attempt to reduce the scratch requirements, but in the end the main result I saw on i7-12700H was the speedup from fewer precomputed points and cheap scalar recoding.\r\n\r\n> On an i7-8550U (Kaby Lake, 32 KiB L1D, 256 KiB L2, gcc 16.1 -O2), bench_ecmult shows a consistent 11–13% drop across whole bundles against strauss_wnaf\r\n\r\nNote that a same-size-batch comparison understates bundles' advantage _slightly_ vs a fixed-scratch-size comparison, but the effect is actually small, which reinforces what I said above about scratch allocations between 5 bundles and Pippenger being poor value. I would be interested to see these results extended to 5 bundles (30 points), or up to 10 if we want to (not) see an L1 effect. bench_ecmult accepts an argument so you can run *bundles* against *pippenger_wnaf* to get an idea of the crossover on that machine.\r\n",
+      "user": {
+        "login": "peterdettman",
+        "id": 3423981,
+        "node_id": "MDQ6VXNlcjM0MjM5ODE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3423981?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/peterdettman",
+        "html_url": "https://github.com/peterdettman",
+        "followers_url": "https://api.github.com/users/peterdettman/followers",
+        "following_url": "https://api.github.com/users/peterdettman/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/peterdettman/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/peterdettman/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/peterdettman/subscriptions",
+        "organizations_url": "https://api.github.com/users/peterdettman/orgs",
+        "repos_url": "https://api.github.com/users/peterdettman/repos",
+        "events_url": "https://api.github.com/users/peterdettman/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/peterdettman/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1994#issuecomment-6874887667",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1994"
+    },
+    {
+      "event": "commented",
+      "id": 6876070411,
+      "node_id": "IC_kwDOAP4Jqs8AAAABmdiCCw",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/6876070411",
+      "actor": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-14T10:41:53Z",
+      "updated_at": "2026-11-14T10:41:53Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "Tested 1–10 bundles pinned (`taskset -c 2`, 1000 iters) on the i7-8550U. Latency per point is flat across the L1 boundary:\n\n```\nbundle  5 (30p): 11.00 us (Strauss 12.40 us, Pippenger 15.80 us)\nbundle 10 (60p): 10.70 us (Strauss 12.40 us, Pippenger 13.50 us)\n```\n\nThe 35 KiB table spilling into L2 produces no drop.\n\nRunning `bundle` against `pippenger_wnaf` places the crossover between 175 and 191 points:\n\n```\n175p: bundle 10.40 us vs pippenger 10.50 us\n191p: bundle 10.40 us vs pippenger 10.10 us\n255p: bundle 10.40 us vs pippenger  9.67 us\n```\n\nLooks like 181 holds up here too.\n",
+      "user": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1994#issuecomment-6876070411",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1994"
+    },
+    {
+      "event": "labeled",
+      "id": 36196450365,
+      "node_id": "LE_lADOAP4Jqs8AAAABeuWOWs8AAAAIbXoAPQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/36196450365",
+      "actor": {
+        "login": "theStack",
+        "id": 91535,
+        "node_id": "MDQ6VXNlcjkxNTM1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/91535?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/theStack",
+        "html_url": "https://github.com/theStack",
+        "followers_url": "https://api.github.com/users/theStack/followers",
+        "following_url": "https://api.github.com/users/theStack/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/theStack/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/theStack/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/theStack/subscriptions",
+        "organizations_url": "https://api.github.com/users/theStack/orgs",
+        "repos_url": "https://api.github.com/users/theStack/repos",
+        "events_url": "https://api.github.com/users/theStack/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/theStack/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T15:04:37Z",
+      "label": {
+        "name": "performance",
+        "color": "DE3CCC"
+      }
+    },
+    {
+      "event": "reviewed",
+      "id": 5913816029,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABYH2r3Q",
+      "url": null,
+      "actor": null,
+      "commit_id": "d22cc578baeb22bae20f839e8613bbc427735fd4",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-11-16T00:41:13Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "Concept ACK d22cc578baeb22bae20f839e8613bbc427735fd4\n\nOn Apple M5, bundles beat Strauss, but Pippenger overtakes them below the threshold of 181 points.\n\nBundles are 7% to 15% faster than `strauss_wnaf` at 18 sizes from 6 to 240 points. The crossover with `pippenger_wnaf` falls between 156 and 168 points. So calls of 168 to 180 points lose up to 3%. The three batch functions alternate in one process, over three runs, compiled by Apple clang 21 at `-O2` ([gist](https://gist.github.com/fametrano/c375204012f8def593a7f58286ad977c/6eb9430158d96478d94c92af3e135b4bfa2c9908)).",
+      "user": {
+        "login": "fametrano",
+        "id": 3296421,
+        "node_id": "MDQ6VXNlcjMyOTY0MjE=",
+        "avatar_url": "https://avatars.githubusercontent.com/u/3296421?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/fametrano",
+        "html_url": "https://github.com/fametrano",
+        "followers_url": "https://api.github.com/users/fametrano/followers",
+        "following_url": "https://api.github.com/users/fametrano/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/fametrano/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/fametrano/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/fametrano/subscriptions",
+        "organizations_url": "https://api.github.com/users/fametrano/orgs",
+        "repos_url": "https://api.github.com/users/fametrano/repos",
+        "events_url": "https://api.github.com/users/fametrano/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/fametrano/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1994#pullrequestreview-5913816029",
+      "submitted_at": "2026-11-16T00:41:13Z",
+      "state": "COMMENTED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1994"
+    }
+  ],
+  "comments": []
+}

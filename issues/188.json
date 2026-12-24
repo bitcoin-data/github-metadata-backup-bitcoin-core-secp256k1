@@ -141,9 +141,9 @@
       "updated_at": "2026-05-13T14:15:42Z"
     },
     "locked": false,
-    "comments": 6,
+    "comments": 7,
     "created_at": "2015-01-11T05:30:31Z",
-    "updated_at": "2026-05-17T23:50:45Z"
+    "updated_at": "2026-12-11T15:15:48Z"
   },
   "events": [
     {
@@ -711,6 +711,64 @@
         "patch_url": null
       },
       "html_url": "https://github.com/bitcoin-core/secp256k1/issues/188#issuecomment-4472898481",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/188"
+    },
+    {
+      "event": "commented",
+      "id": 7624980166,
+      "node_id": "IC_kwDOAP4Jqs8AAAABxnv2xg",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/7624980166",
+      "actor": {
+        "login": "21Fruits",
+        "id": 334456957,
+        "node_id": "U_kgDOE-9ofQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/334456957?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/21Fruits",
+        "html_url": "https://github.com/21Fruits",
+        "followers_url": "https://api.github.com/users/21Fruits/followers",
+        "following_url": "https://api.github.com/users/21Fruits/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/21Fruits/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/21Fruits/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/21Fruits/subscriptions",
+        "organizations_url": "https://api.github.com/users/21Fruits/orgs",
+        "repos_url": "https://api.github.com/users/21Fruits/repos",
+        "events_url": "https://api.github.com/users/21Fruits/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/21Fruits/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-11T15:15:47Z",
+      "updated_at": "2026-12-11T15:15:47Z",
+      "author_association": "NONE",
+      "body": "We are 21 Fruits and build hardware for the Bitcoin ecosystem. We measured the peak stack usage of libsecp256k1 on an ESP32-P4 using stack painting. Each API call ran in a fresh FreeRTOS task, and we subtracted the task's baseline of 216 B.\n\n| Call | -Og | -Os | -O2 |\n|---|---|---|---|\n| `ecdsa_verify` | 4,348 B (4,384 B) | 4,648 B (4,648 B) | 5,056 B (4,864 B) |\n| `schnorrsig_verify` | 4,268 B (4,304 B) | 4,568 B (4,568 B) | 4,992 B (4,800 B) |\n| `ecdsa_sign` | 1,608 B (1,696 B) | 1,744 B (1,608 B) | 2,064 B (2,144 B) |\n| `schnorrsig_sign32` | 1,680 B (1,592 B) | 1,712 B (1,712 B) | 2,064 B (2,096 B) |\n\nThe table shows software SHA-256 with the default tables, and in parentheses the values with small tables (`ECMULTGENKB=2`, `ECMULTWINDOW=2`). With hardware SHA-256 and the default tables, `schnorrsig_verify` reached 5,120 B at -O2.\n\nWith the same GCC version, the peak with the default tables rises by 708 B, or 16 %, from -Og to -O2. In all three optimization levels and with both table sizes, both verification functions already exceed, for the API call alone, the 3,584 B that ESP-IDF v6.1.1 assigns to the main task by default. This is a concrete case where documented stack figures would help with integration.\n\nMeasured on 32-bit RISC-V with GCC 15.2.0, one input per call, and ESP-IDF's stack protection setting \"normal\". The libsecp256k1 version was master at e3e7d5c from 2026-11-27. The series shows the effect of the optimization level within this compiler.\n\n_Written by us in German, translated with AI assistance._\n",
+      "user": {
+        "login": "21Fruits",
+        "id": 334456957,
+        "node_id": "U_kgDOE-9ofQ",
+        "avatar_url": "https://avatars.githubusercontent.com/u/334456957?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/21Fruits",
+        "html_url": "https://github.com/21Fruits",
+        "followers_url": "https://api.github.com/users/21Fruits/followers",
+        "following_url": "https://api.github.com/users/21Fruits/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/21Fruits/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/21Fruits/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/21Fruits/subscriptions",
+        "organizations_url": "https://api.github.com/users/21Fruits/orgs",
+        "repos_url": "https://api.github.com/users/21Fruits/repos",
+        "events_url": "https://api.github.com/users/21Fruits/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/21Fruits/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/issues/188#issuecomment-7624980166",
       "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/188"
     }
   ]

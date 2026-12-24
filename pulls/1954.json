@@ -12,7 +12,7 @@
     "review_comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1954/comments",
     "review_comment_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments%7B/number%7D",
     "comments_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1954/comments",
-    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/ac7785801980e3eaedb33b8fbb45358ad8279570",
+    "statuses_url": "https://api.github.com/repos/bitcoin-core/secp256k1/statuses/afdb751c85e97f95c1b9376adcffa40359a657e5",
     "number": 1954,
     "state": "open",
     "locked": false,
@@ -40,7 +40,7 @@
       "name": null,
       "patch_url": null
     },
-    "body": "This PR carries the scalar reduction modernization originally proposed in #1951 and extends it with a 128-bit accumulator and branchless modular reduction in `reduce_512`. #1951 was closed in favor of this PR following formal verification.\n\nCurrently, `secp256k1_scalar_reduce_512` tracks a 192-bit accumulator `(acc, c2)` across all reduction steps, even though limb multiplications involve only `SECP256K1_N_C_0` (`0x402da1732fc9bebf`) and `SECP256K1_N_C_1` (`0x4551231950b75fc4`). Because the sum of these constants is strictly bounded by ~0.522 * 2^64, the accumulator across both reduction phases peaks at ~0.52 * 2^128 (`0x857ec48c80811e84ffffffffffffffff`) under worst-case 512-bit inputs. The carry into `c2` is unconditionally zero.\n\nAdditionally, Phase 3 previously wrote intermediate limbs to `r->d`, ran lexical comparisons in `secp256k1_scalar_check_overflow`, and executed a conditional addition pass in `secp256k1_scalar_reduce`.\n\nThis PR makes the following changes:\n- Force inlining of 4x64 `mul_512` and `reduce_512` into `secp256k1_scalar_mul`.\n- Disable x86_64 assembly by default, keeping it available via `--with-asm=x86_64` and `-DSECP256K1_ASM=x86_64`.\n- Eliminate `c2` from `reduce_512` by switching all reduction accumulator calls to `_fast` macros (`muladd_fast`, `sumadd_fast`, `extract_fast`) and removing the unused `sumadd` macro.\n- Replace Phase 3 and `secp256k1_scalar_reduce` with the branchless 258-to-256 double-correction tail from #453 using `secp256k1_uint128` primitives, shared across both portable C and x86_64 assembly paths.\n\n### Correctness and formal proofs\n\nThe branchless reduction pre-increments `p4` by 1 before reduction, folding an extra `SECP256K1_N_C`. Because `X < 2N` holds for all 258-bit intermediates in `reduce_512`, the carry out of limb 3 is strictly bounded to {0, 1} and acts as a canonicality selector. Decrementing `p4` converts carry 0 into `UINT64_MAX` (adding N in the recovery pass) and carry 1 into 0 (no-op).\n\nThe head of this PR has been formally verified in VST (Verifiable C) by @remix7531 (https://github.com/remix7531/secp256k1/tree/fv-pr1951-1954), reducing the proof tree by 764 lines net compared to helper-based contracts.\n\n### Benchmarks\n\nOn AMD Zen 2 (Clang 22.1.8, `-O2`, 20M iterations), `reduce_512` latency drops from 88.56 to 77.27 cycles/call (-13%).\n\nOn Apple M5 (AppleClang 21, `-O2`), medians of interleaved runs (`bench_internal scalar` at 1M iterations) measured by @fametrano:\n\n| benchmark | master (asm) | #1951 | this PR | vs master | vs #1951 |\n|---|---|---|---|---|---|\n| scalar_mul | 0.0219 µs | 0.0175 µs | 0.0158 µs | -28% | -10% |\n| scalar_split | 0.0909 µs | 0.0754 µs | 0.0706 µs | -22% | -6% |\n\nOn AMD Ryzen 9 7950X3D (Clang 23) measured by @fanquake:\n\n| build | scalar_mul |\n|---|---|\n| master with asm | 0.0229 µs |\n| master without asm | 0.0220 µs |\n| this PR with asm | 0.0228 µs |\n| this PR without asm | 0.0192 µs |\n",
+    "body": "This PR carries the scalar reduction modernization originally proposed in #1951 and extends it with a 128-bit accumulator and branchless modular reduction in `reduce_512`. #1951 was closed in favor of this PR following formal verification.\n\nCurrently, `secp256k1_scalar_reduce_512` tracks a 192-bit accumulator `(acc, c2)` across all reduction steps, even though limb multiplications involve only `SECP256K1_N_C_0` (`0x402da1732fc9bebf`) and `SECP256K1_N_C_1` (`0x4551231950b75fc4`). Because the sum of these constants is strictly bounded by ~0.522 * 2^64, the accumulator across both reduction phases peaks at ~0.52 * 2^128 (`0x857ec48c80811e84ffffffffffffffff`) under worst-case 512-bit inputs. The carry into `c2` is unconditionally zero.\n\nAdditionally, Phase 3 previously wrote intermediate limbs to `r->d`, ran lexical comparisons in `secp256k1_scalar_check_overflow`, and executed a conditional addition pass in `secp256k1_scalar_reduce`.\n\nThis PR makes the following changes:\n- Force inlining of 4x64 `mul_512` and `reduce_512` into `secp256k1_scalar_mul`.\n- Disable x86_64 assembly by default, keeping it available via `--with-asm=x86_64` and `-DSECP256K1_ASM=x86_64`.\n- Eliminate `c2` from `reduce_512` by switching all reduction accumulator calls to `_fast` macros (`muladd_fast`, `sumadd_fast`, `extract_fast`) and removing the unused `sumadd` macro.\n- Replace Phase 3 and `secp256k1_scalar_reduce` with the branchless 258-to-256 double-correction tail from #453 using `secp256k1_uint128` primitives, shared across both portable C and x86_64 assembly paths.\n\n### Correctness and formal proofs\n\nThe branchless reduction pre-increments `p4` by 1 before reduction, folding an extra `SECP256K1_N_C`. Because `X < 2N` holds for all 258-bit intermediates in `reduce_512`, the carry out of limb 3 is strictly bounded to {0, 1} and acts as a canonicality selector. Decrementing `p4` converts carry 0 into `UINT64_MAX` (adding N in the recovery pass) and carry 1 into 0 (no-op).\n\nThe head of this PR has been formally verified in VST (Verifiable C) by @remix7531, establishing functional correctness under CompCert C semantics for [mul_512](https://github.com/remix7531/secp256k1/blob/f3dcf21dadda07e1bca22531744e22664f0d5601/proof/vst/scalar/impl.v#L85) (exact product) and [reduce_512](https://github.com/remix7531/secp256k1/blob/f3dcf21dadda07e1bca22531744e22664f0d5601/proof/vst/scalar/impl.v#L110) (canonical remainder modulo N).\n\n### Benchmarks\n\nOn AMD Zen 2 (Clang 22.1.8, `-O2`, 20M iterations), `reduce_512` latency drops from 88.56 to 77.27 cycles/call (-13%).\n\nOn Apple M5 (AppleClang 21, `-O2`), medians of interleaved runs (`bench_internal scalar` at 1M iterations) measured by @fametrano:\n\n| benchmark | master (asm) | #1951 | this PR | vs master | vs #1951 |\n|---|---|---|---|---|---|\n| scalar_mul | 0.0219 µs | 0.0175 µs | 0.0158 µs | -28% | -10% |\n| scalar_split | 0.0909 µs | 0.0754 µs | 0.0706 µs | -22% | -6% |\n\nOn AMD Ryzen 9 7950X3D (Clang 23) measured by @fanquake:\n\n| build | scalar_mul |\n|---|---|\n| master with asm | 0.0229 µs |\n| master without asm | 0.0220 µs |\n| this PR with asm | 0.0228 µs |\n| this PR without asm | 0.0192 µs |\n\n",
     "labels": [
       {
         "id": 4975389731,
@@ -53,11 +53,11 @@
       }
     ],
     "created_at": "2026-10-03T23:07:01Z",
-    "updated_at": "2026-11-02T13:26:11Z",
+    "updated_at": "2026-11-28T09:07:49Z",
     "mergeable": true,
-    "mergeable_state": "clean",
+    "mergeable_state": "unstable",
     "merged": false,
-    "merge_commit_sha": "44d80b742347257bd9ebbbe1faafe233cfb05632",
+    "merge_commit_sha": "860dd641eacd9c473a6569979a65e52e9b9fc2c4",
     "assignees": [],
     "requested_reviewers": [],
     "requested_teams": [],
@@ -65,7 +65,7 @@
     "head": {
       "label": "Yudis-bit:scalar_reduce_c2",
       "ref": "scalar_reduce_c2",
-      "sha": "ac7785801980e3eaedb33b8fbb45358ad8279570",
+      "sha": "afdb751c85e97f95c1b9376adcffa40359a657e5",
       "user": {
         "login": "Yudis-bit",
         "id": 85178972,
@@ -164,7 +164,7 @@
         "forks_count": 0,
         "stargazers_count": 0,
         "watchers_count": 0,
-        "size": 13288,
+        "size": 13334,
         "default_branch": "master",
         "open_issues_count": 0,
         "is_template": false,
@@ -177,7 +177,7 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-10-31T08:18:09Z",
+        "pushed_at": "2026-11-28T09:05:05Z",
         "created_at": "2026-07-17T16:49:58Z",
         "updated_at": "2026-10-03T06:42:56Z",
         "allow_forking": true,
@@ -201,7 +201,7 @@
     "base": {
       "label": "bitcoin-core:master",
       "ref": "master",
-      "sha": "22245aedf4000e62b597d40091a23388f2fa533a",
+      "sha": "e3e7d5c6ea5ebaacf430e0cdd6cbb0a593a77875",
       "user": {
         "login": "bitcoin-core",
         "id": 13464320,
@@ -297,12 +297,12 @@
         "hooks_url": "https://api.github.com/repos/bitcoin-core/secp256k1/hooks",
         "svn_url": "https://github.com/bitcoin-core/secp256k1",
         "language": "C",
-        "forks_count": 1177,
-        "stargazers_count": 2502,
-        "watchers_count": 2502,
-        "size": 13259,
+        "forks_count": 1183,
+        "stargazers_count": 2508,
+        "watchers_count": 2508,
+        "size": 13435,
         "default_branch": "master",
-        "open_issues_count": 171,
+        "open_issues_count": 178,
         "is_template": false,
         "topics": [],
         "has_issues": true,
@@ -313,9 +313,9 @@
         "archived": false,
         "disabled": false,
         "visibility": "public",
-        "pushed_at": "2026-11-01T19:06:44Z",
+        "pushed_at": "2026-11-27T09:20:08Z",
         "created_at": "2014-02-08T17:30:06Z",
-        "updated_at": "2026-11-01T19:06:54Z",
+        "updated_at": "2026-11-20T21:55:42Z",
         "allow_forking": true,
         "license": {
           "key": "mit",
@@ -346,169 +346,9 @@
     "changed_files": 8,
     "commits": 5,
     "review_comments": 0,
-    "comments": 9
+    "comments": 12
   },
   "events": [
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKDczOTg4ZjQyZWYxMDA5ZDYyNWE3NTY2ZTRmYmU4NjVkNjQwZDk3NDg",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/73988f42ef1009d625a7566e4fbe865d640d9748",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/73988f42ef1009d625a7566e4fbe865d640d9748",
-      "tree": {
-        "sha": "37d21ceeb213137b78bdc2e8848e70c122283e91",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/37d21ceeb213137b78bdc2e8848e70c122283e91"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/2b4a7b906f1da8c4592ab5562faddac971327fbc",
-          "sha": "2b4a7b906f1da8c4592ab5562faddac971327fbc",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/2b4a7b906f1da8c4592ab5562faddac971327fbc"
-        }
-      ],
-      "message": "scalar: Use a 128-bit accumulator in 4x64 C code\n\nKeep the lower 128 bits of the 192-bit accumulator (c0,c1,c2) in a\nsecp256k1_uint128 and compute carries with the new int128 functions\nsecp256k1_u128_accum_mul_carry and secp256k1_u128_accum_u64_carry.\n\nWith the previous code, GCC materializes carries in registers (setc)\ninstead of emitting add-with-carry chains. This is because some of\nGCC's tree-level optimizations break the chains, e.g., by folding\nadditions that provably cannot overflow or by combining sums of carry\nbits. The native int128 implementation of the new functions uses\n__builtin_add_overflow on 128-bit values, which GCC splits into 64-bit\noperations only after these optimizations, so both GCC and Clang emit\nadd/adc/adc $0 sequences similar to the handwritten assembly.\n\nWithout __builtin_add_overflow, the native implementation falls back to\ncomputing carries on 64-bit halves, because computing them via 128-bit\ncomparisons can result in branches. The struct implementation uses the\nsame carry handling as the previous portable scalar code.\n\nThe x86_64 assembly remains available via USE_ASM_X86_64.",
-      "committer": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T13:41:16Z"
-      },
-      "author": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T12:07:15Z"
-      },
-      "sha": "73988f42ef1009d625a7566e4fbe865d640d9748"
-    },
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKGRhODZkNzRlNjQyYWVlMDA3NTgyMjI0NDI4NDRiYTg4YzY0MDc0OTU",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/da86d74e642aee00758222442844ba88c6407495",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/da86d74e642aee00758222442844ba88c6407495",
-      "tree": {
-        "sha": "5e7a5ebbb840c4129c055b2b40673b59524d77d2",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/5e7a5ebbb840c4129c055b2b40673b59524d77d2"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/73988f42ef1009d625a7566e4fbe865d640d9748",
-          "sha": "73988f42ef1009d625a7566e4fbe865d640d9748",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/73988f42ef1009d625a7566e4fbe865d640d9748"
-        }
-      ],
-      "message": "scalar: Force inlining of 4x64 mul_512 and reduce_512\n\nWithout inlining, GCC generates slower code for the 128-bit accumulator\nin secp256k1_scalar_mul_512, depending on details such as how the\naccumulator is updated in the extract macro. With both functions\ninlined into secp256k1_scalar_mul, GCC generates the same code\nindependently of these details. Clang benefits from scheduling across\nthe boundary between multiplication and reduction.\n\nIn a scalar_mul latency benchmark (bench_internal) on an Alder Lake\nP-core, this is 4% faster with GCC and 10% faster with Clang.",
-      "committer": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T13:41:19Z"
-      },
-      "author": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T12:07:20Z"
-      },
-      "sha": "da86d74e642aee00758222442844ba88c6407495"
-    },
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKGEyZDVkNWIxMTc3YTgwZmM1NDFiNmQwMDNiZjQzY2IyOTE1MjEzNzY",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/a2d5d5b1177a80fc541b6d003bf43cb291521376",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/a2d5d5b1177a80fc541b6d003bf43cb291521376",
-      "tree": {
-        "sha": "cf1e90329a1ac871b1416e972c7c02a752bf923b",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/cf1e90329a1ac871b1416e972c7c02a752bf923b"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/da86d74e642aee00758222442844ba88c6407495",
-          "sha": "da86d74e642aee00758222442844ba88c6407495",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/da86d74e642aee00758222442844ba88c6407495"
-        }
-      ],
-      "message": "build: Disable x86_64 assembly by default\n\nWith GCC 14 or newer and with Clang, the C implementation of scalar\nmultiplication is now about as fast as the x86_64 assembly or faster.\nIn a scalar_mul latency benchmark on Alder Lake, the C code is within\n3% of the assembly on a P-core with GCC 14.4 and 16.2, faster on an\nE-core with these compilers, and 11-18% faster with Clang 18 and 22.\n\nThe assembly remains available via --with-asm=x86_64 (Autotools) and\n-DSECP256K1_ASM=x86_64 (CMake), or via \"auto\".",
-      "committer": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T13:41:19Z"
-      },
-      "author": {
-        "name": "Tim Ruffing",
-        "email": "me@real-or-random.org",
-        "date": "2026-10-01T12:07:23Z"
-      },
-      "sha": "a2d5d5b1177a80fc541b6d003bf43cb291521376"
-    },
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKDA2ZWY5NGE2MjEyMzhlZTc0MzIwOTI1NzEzYzExYTIzZjc4YzJlNjM",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/06ef94a621238ee74320925713c11a23f78c2e63",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/06ef94a621238ee74320925713c11a23f78c2e63",
-      "tree": {
-        "sha": "fcf51697905632b3505d928f6902b2ed3030287b",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/fcf51697905632b3505d928f6902b2ed3030287b"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/a2d5d5b1177a80fc541b6d003bf43cb291521376",
-          "sha": "a2d5d5b1177a80fc541b6d003bf43cb291521376",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/a2d5d5b1177a80fc541b6d003bf43cb291521376"
-        }
-      ],
-      "message": "scalar: Eliminate c2 and use 128-bit accumulator in 4x64 reduce_512\n\nIn secp256k1_scalar_reduce_512, all limb multiplications involve either\nSECP256K1_N_C_0 (0x402da1732fc9bebf) or SECP256K1_N_C_1 (0x551231950b75fc44).\nBoth constants are strictly < 2^63, and SECP256K1_N_C_0 + SECP256K1_N_C_1\nis ~0.58 * 2^64.\n\nConsequently, the accumulator peaks at ~0.58 * 2^128 and never overflows\n128 bits under any 512-bit input. The third limb c2 is therefore never\nincremented.\n\nSwitching all accumulator calls in reduce_512 to the _fast variants\n(muladd_fast, sumadd_fast, extract_fast) allows eliminating c2 from\nreduce_512 entirely. Furthermore, the unused sumadd macro is removed.",
-      "committer": {
-        "name": "Yudistira Putra",
-        "email": "85178972+Yudis-bit@users.noreply.github.com",
-        "date": "2026-10-03T23:06:17Z"
-      },
-      "author": {
-        "name": "Yudistira Putra",
-        "email": "85178972+Yudis-bit@users.noreply.github.com",
-        "date": "2026-10-03T23:06:17Z"
-      },
-      "sha": "06ef94a621238ee74320925713c11a23f78c2e63"
-    },
     {
       "event": "review_requested",
       "id": 32419153022,
@@ -974,46 +814,6 @@
       "commit_id": null,
       "commit_url": null,
       "created_at": "2026-10-06T08:35:16Z"
-    },
-    {
-      "event": "committed",
-      "id": null,
-      "node_id": "C_kwDOAP4JqtoAKGFjNzc4NTgwMTk4MGUzZWFlZGIzM2I4ZmJiNDUzNThhZDgyNzk1NzA",
-      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/ac7785801980e3eaedb33b8fbb45358ad8279570",
-      "actor": null,
-      "commit_id": null,
-      "commit_url": null,
-      "created_at": null,
-      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/ac7785801980e3eaedb33b8fbb45358ad8279570",
-      "tree": {
-        "sha": "62d7ec43a54a9f84ba6b7bb07d28459570987ca1",
-        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/62d7ec43a54a9f84ba6b7bb07d28459570987ca1"
-      },
-      "verification": {
-        "verified": false,
-        "reason": "unsigned",
-        "payload": null,
-        "signature": null
-      },
-      "parents": [
-        {
-          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/06ef94a621238ee74320925713c11a23f78c2e63",
-          "sha": "06ef94a621238ee74320925713c11a23f78c2e63",
-          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/06ef94a621238ee74320925713c11a23f78c2e63"
-        }
-      ],
-      "message": "scalar: Use branchless 258-bit to 256-bit reduction in 4x64 reduce_512\n\nReplace the 258-to-256-bit reduction and conditional overflow reduction\nwith the branchless sequence from PR 453.\n\nBy pre-incrementing p4, an extra SECP256K1_N_C is folded into the scalar.\nBecause X < 2N for any 258-bit intermediate in reduce_512, the resulting\ncarry out of limb 3 is strictly bounded to {0, 1} and acts as a\ncanonicality selector.\n\nDecrementing p4 converts carry 0 into UINT64_MAX (adding N in the recovery\npass) and carry 1 into 0 (no correction needed).\n\nThe recovery pass and limb assignments are shared between the x86_64\nassembly and portable C paths using secp256k1_uint128, eliminating inline\nassembly Phase 3 and secp256k1_scalar_reduce entirely.",
-      "committer": {
-        "name": "Yudistira Putra",
-        "email": "85178972+Yudis-bit@users.noreply.github.com",
-        "date": "2026-10-06T10:15:09Z"
-      },
-      "author": {
-        "name": "Yudistira Putra",
-        "email": "85178972+Yudis-bit@users.noreply.github.com",
-        "date": "2026-10-06T06:14:36Z"
-      },
-      "sha": "ac7785801980e3eaedb33b8fbb45358ad8279570"
     },
     {
       "event": "head_ref_force_pushed",
@@ -1498,6 +1298,411 @@
       "commit_id": null,
       "commit_url": null,
       "created_at": "2026-11-02T13:26:34Z"
+    },
+    {
+      "event": "commented",
+      "id": 6808637108,
+      "node_id": "IC_kwDOAP4Jqs8AAAABldOOtA",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/6808637108",
+      "actor": {
+        "login": "remix7531",
+        "id": 131352678,
+        "node_id": "U_kgDOB9RIZg",
+        "avatar_url": "https://avatars.githubusercontent.com/u/131352678?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/remix7531",
+        "html_url": "https://github.com/remix7531",
+        "followers_url": "https://api.github.com/users/remix7531/followers",
+        "following_url": "https://api.github.com/users/remix7531/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/remix7531/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/remix7531/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/remix7531/subscriptions",
+        "organizations_url": "https://api.github.com/users/remix7531/orgs",
+        "repos_url": "https://api.github.com/users/remix7531/repos",
+        "events_url": "https://api.github.com/users/remix7531/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/remix7531/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-11T22:30:40Z",
+      "updated_at": "2026-11-11T22:30:40Z",
+      "author_association": "NONE",
+      "body": "I proved functional correctness under CompCert C semantics and the contract preconditions, using the struct-based 128-bit backend. The key postconditions are that `mul_512` returns [the exact product](https://github.com/remix7531/secp256k1/blob/f3dcf21dadda07e1bca22531744e22664f0d5601/proof/vst/scalar/impl.v#L85), where [`mul_256` is ordinary integer multiplication](https://github.com/remix7531/secp256k1/blob/f3dcf21dadda07e1bca22531744e22664f0d5601/proof/theory/int128/int128.v#L34-L35), and `reduce_512` returns [the remainder modulo the group order N](https://github.com/remix7531/secp256k1/blob/f3dcf21dadda07e1bca22531744e22664f0d5601/proof/vst/scalar/impl.v#L110).\n\nMy earlier proofs required a patch, so this establishes correctness against these contracts rather than equivalence to the previous upstream implementation.",
+      "user": {
+        "login": "remix7531",
+        "id": 131352678,
+        "node_id": "U_kgDOB9RIZg",
+        "avatar_url": "https://avatars.githubusercontent.com/u/131352678?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/remix7531",
+        "html_url": "https://github.com/remix7531",
+        "followers_url": "https://api.github.com/users/remix7531/followers",
+        "following_url": "https://api.github.com/users/remix7531/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/remix7531/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/remix7531/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/remix7531/subscriptions",
+        "organizations_url": "https://api.github.com/users/remix7531/orgs",
+        "repos_url": "https://api.github.com/users/remix7531/repos",
+        "events_url": "https://api.github.com/users/remix7531/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/remix7531/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1954#issuecomment-6808637108",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1954"
+    },
+    {
+      "event": "commented",
+      "id": 6831779645,
+      "node_id": "IC_kwDOAP4Jqs8AAAABlzSvPQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/6831779645",
+      "actor": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-12T18:04:04Z",
+      "updated_at": "2026-11-12T18:04:04Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "The contract postconditions align with the reduction boundaries on `ac77858`. `reduce_512` returning the exact remainder modulo N at `impl.v#L110` confirms the branchless carry elimination without intermediate overflow.\n\nAdded the VST proof links to the description.\n",
+      "user": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1954#issuecomment-6831779645",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1954"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDE3MTA0MjIxODk4MWMwODVmZGY2YjY2NzZlYTljOGEyMmIzZjBiZDQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/171042218981c085fdf6b6676ea9c8a22b3f0bd4",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/171042218981c085fdf6b6676ea9c8a22b3f0bd4",
+      "tree": {
+        "sha": "681fcd0a238ca3db677cc52867bf26891935b2c7",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/681fcd0a238ca3db677cc52867bf26891935b2c7"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/e3e7d5c6ea5ebaacf430e0cdd6cbb0a593a77875",
+          "sha": "e3e7d5c6ea5ebaacf430e0cdd6cbb0a593a77875",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/e3e7d5c6ea5ebaacf430e0cdd6cbb0a593a77875"
+        }
+      ],
+      "message": "scalar: Use a 128-bit accumulator in 4x64 C code\n\nKeep the lower 128 bits of the 192-bit accumulator (c0,c1,c2) in a\nsecp256k1_uint128 and compute carries with the new int128 functions\nsecp256k1_u128_accum_mul_carry and secp256k1_u128_accum_u64_carry.\n\nWith the previous code, GCC materializes carries in registers (setc)\ninstead of emitting add-with-carry chains. This is because some of\nGCC's tree-level optimizations break the chains, e.g., by folding\nadditions that provably cannot overflow or by combining sums of carry\nbits. The native int128 implementation of the new functions uses\n__builtin_add_overflow on 128-bit values, which GCC splits into 64-bit\noperations only after these optimizations, so both GCC and Clang emit\nadd/adc/adc $0 sequences similar to the handwritten assembly.\n\nWithout __builtin_add_overflow, the native implementation falls back to\ncomputing carries on 64-bit halves, because computing them via 128-bit\ncomparisons can result in branches. The struct implementation uses the\nsame carry handling as the previous portable scalar code.\n\nThe x86_64 assembly remains available via USE_ASM_X86_64.",
+      "committer": {
+        "name": "Yudis-bit",
+        "email": "Yudis-bit@proton.me",
+        "date": "2026-11-28T08:58:37Z"
+      },
+      "author": {
+        "name": "Tim Ruffing",
+        "email": "me@real-or-random.org",
+        "date": "2026-10-01T12:07:15Z"
+      },
+      "sha": "171042218981c085fdf6b6676ea9c8a22b3f0bd4"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGIyMzM0N2YxNGNjNWNhZDMyZDhkODg2YmE2NWMwODllNWU2MjlmODc",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/b23347f14cc5cad32d8d886ba65c089e5e629f87",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/b23347f14cc5cad32d8d886ba65c089e5e629f87",
+      "tree": {
+        "sha": "f009d6264a218b423cebd73de1a720c87a307b11",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/f009d6264a218b423cebd73de1a720c87a307b11"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/171042218981c085fdf6b6676ea9c8a22b3f0bd4",
+          "sha": "171042218981c085fdf6b6676ea9c8a22b3f0bd4",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/171042218981c085fdf6b6676ea9c8a22b3f0bd4"
+        }
+      ],
+      "message": "scalar: Force inlining of 4x64 mul_512 and reduce_512\n\nWithout inlining, GCC generates slower code for the 128-bit accumulator\nin secp256k1_scalar_mul_512, depending on details such as how the\naccumulator is updated in the extract macro. With both functions\ninlined into secp256k1_scalar_mul, GCC generates the same code\nindependently of these details. Clang benefits from scheduling across\nthe boundary between multiplication and reduction.\n\nIn a scalar_mul latency benchmark (bench_internal) on an Alder Lake\nP-core, this is 4% faster with GCC and 10% faster with Clang.",
+      "committer": {
+        "name": "Yudis-bit",
+        "email": "Yudis-bit@proton.me",
+        "date": "2026-11-28T08:58:38Z"
+      },
+      "author": {
+        "name": "Tim Ruffing",
+        "email": "me@real-or-random.org",
+        "date": "2026-10-01T12:07:20Z"
+      },
+      "sha": "b23347f14cc5cad32d8d886ba65c089e5e629f87"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDVlZDY1ZmVhMDNjMGEwNDliZjEzMTNkNzlhNjZkZWYzNzM3ODE3YjE",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/5ed65fea03c0a049bf1313d79a66def3737817b1",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/5ed65fea03c0a049bf1313d79a66def3737817b1",
+      "tree": {
+        "sha": "c12def97286cd94948afdc2be6d7ef264f8f5659",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/c12def97286cd94948afdc2be6d7ef264f8f5659"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/b23347f14cc5cad32d8d886ba65c089e5e629f87",
+          "sha": "b23347f14cc5cad32d8d886ba65c089e5e629f87",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/b23347f14cc5cad32d8d886ba65c089e5e629f87"
+        }
+      ],
+      "message": "build: Disable x86_64 assembly by default\n\nWith GCC 14 or newer and with Clang, the C implementation of scalar\nmultiplication is now about as fast as the x86_64 assembly or faster.\nIn a scalar_mul latency benchmark on Alder Lake, the C code is within\n3% of the assembly on a P-core with GCC 14.4 and 16.2, faster on an\nE-core with these compilers, and 11-18% faster with Clang 18 and 22.\n\nThe assembly remains available via --with-asm=x86_64 (Autotools) and\n-DSECP256K1_ASM=x86_64 (CMake), or via \"auto\".",
+      "committer": {
+        "name": "Yudis-bit",
+        "email": "Yudis-bit@proton.me",
+        "date": "2026-11-28T08:58:38Z"
+      },
+      "author": {
+        "name": "Tim Ruffing",
+        "email": "me@real-or-random.org",
+        "date": "2026-10-01T12:07:23Z"
+      },
+      "sha": "5ed65fea03c0a049bf1313d79a66def3737817b1"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKDQxZTNjMTZkMDcxNDM4NGU1NDFkOTIwMTZmOWNkMzQwYWE4YmMzZTU",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/41e3c16d0714384e541d92016f9cd340aa8bc3e5",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/41e3c16d0714384e541d92016f9cd340aa8bc3e5",
+      "tree": {
+        "sha": "7f903ba90245e6848b2f75c25ea8c462be631081",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/7f903ba90245e6848b2f75c25ea8c462be631081"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/5ed65fea03c0a049bf1313d79a66def3737817b1",
+          "sha": "5ed65fea03c0a049bf1313d79a66def3737817b1",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/5ed65fea03c0a049bf1313d79a66def3737817b1"
+        }
+      ],
+      "message": "scalar: Eliminate c2 and use 128-bit accumulator in 4x64 reduce_512\n\nIn secp256k1_scalar_reduce_512, all limb multiplications involve either\nSECP256K1_N_C_0 (0x402da1732fc9bebf) or SECP256K1_N_C_1 (0x551231950b75fc44).\nBoth constants are strictly < 2^63, and SECP256K1_N_C_0 + SECP256K1_N_C_1\nis ~0.58 * 2^64.\n\nConsequently, the accumulator peaks at ~0.58 * 2^128 and never overflows\n128 bits under any 512-bit input. The third limb c2 is therefore never\nincremented.\n\nSwitching all accumulator calls in reduce_512 to the _fast variants\n(muladd_fast, sumadd_fast, extract_fast) allows eliminating c2 from\nreduce_512 entirely. Furthermore, the unused sumadd macro is removed.",
+      "committer": {
+        "name": "Yudis-bit",
+        "email": "Yudis-bit@proton.me",
+        "date": "2026-11-28T08:58:38Z"
+      },
+      "author": {
+        "name": "Yudistira Putra",
+        "email": "85178972+Yudis-bit@users.noreply.github.com",
+        "date": "2026-10-03T23:06:17Z"
+      },
+      "sha": "41e3c16d0714384e541d92016f9cd340aa8bc3e5"
+    },
+    {
+      "event": "committed",
+      "id": null,
+      "node_id": "C_kwDOAP4JqtoAKGFmZGI3NTFjODVlOTdmOTVjMWI5Mzc2YWRjZmZhNDAzNTlhNjU3ZTU",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/afdb751c85e97f95c1b9376adcffa40359a657e5",
+      "actor": null,
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": null,
+      "html_url": "https://github.com/bitcoin-core/secp256k1/commit/afdb751c85e97f95c1b9376adcffa40359a657e5",
+      "tree": {
+        "sha": "59add9f43c63e28468b50ce67e2121e63665e8c7",
+        "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/trees/59add9f43c63e28468b50ce67e2121e63665e8c7"
+      },
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "payload": null,
+        "signature": null
+      },
+      "parents": [
+        {
+          "url": "https://api.github.com/repos/bitcoin-core/secp256k1/git/commits/41e3c16d0714384e541d92016f9cd340aa8bc3e5",
+          "sha": "41e3c16d0714384e541d92016f9cd340aa8bc3e5",
+          "html_url": "https://github.com/bitcoin-core/secp256k1/commit/41e3c16d0714384e541d92016f9cd340aa8bc3e5"
+        }
+      ],
+      "message": "scalar: Use branchless 258-bit to 256-bit reduction in 4x64 reduce_512\n\nReplace the 258-to-256-bit reduction and conditional overflow reduction\nwith the branchless sequence from PR 453.\n\nBy pre-incrementing p4, an extra SECP256K1_N_C is folded into the scalar.\nBecause X < 2N for any 258-bit intermediate in reduce_512, the resulting\ncarry out of limb 3 is strictly bounded to {0, 1} and acts as a\ncanonicality selector.\n\nDecrementing p4 converts carry 0 into UINT64_MAX (adding N in the recovery\npass) and carry 1 into 0 (no correction needed).\n\nThe recovery pass and limb assignments are shared between the x86_64\nassembly and portable C paths using secp256k1_uint128, eliminating inline\nassembly Phase 3 and secp256k1_scalar_reduce entirely.",
+      "committer": {
+        "name": "Yudis-bit",
+        "email": "Yudis-bit@proton.me",
+        "date": "2026-11-28T08:58:38Z"
+      },
+      "author": {
+        "name": "Yudistira Putra",
+        "email": "85178972+Yudis-bit@users.noreply.github.com",
+        "date": "2026-10-06T06:14:36Z"
+      },
+      "sha": "afdb751c85e97f95c1b9376adcffa40359a657e5"
+    },
+    {
+      "event": "head_ref_force_pushed",
+      "id": 37541056649,
+      "node_id": "HRFPE_lADOAP4Jqs8AAAABU2noXs8AAAAIvZ8QiQ",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/events/37541056649",
+      "actor": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": "afdb751c85e97f95c1b9376adcffa40359a657e5",
+      "commit_url": "https://api.github.com/repos/Yudis-bit/secp256k1/commits/afdb751c85e97f95c1b9376adcffa40359a657e5",
+      "created_at": "2026-11-28T09:05:07Z"
+    },
+    {
+      "event": "commented",
+      "id": 7237034231,
+      "node_id": "IC_kwDOAP4Jqs8AAAABr1xg9w",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/7237034231",
+      "actor": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-28T09:07:49Z",
+      "updated_at": "2026-11-28T09:07:49Z",
+      "author_association": "CONTRIBUTOR",
+      "body": "Rebasing onto `e3e7d5c` failed in `src/tests.c` because #2007 removed `secp256k1_memcmp_var`. Replaced those two calls with `memcmp`, leaving `scalar_4x64_impl.h` and `int128*.h` untouched. Local `ctest` (`asm=OFF`, `x86_64`, `int128_struct`) and Valgrind `ctime_tests` pass. Range-diff against `ac77858`:\n\n```diff\n1:  73988f4 ! 1:  1710422 scalar: Use a 128-bit accumulator in 4x64 C code\n    @@ src/tests.c\n     @@ src/tests.c: static void run_int128_test_case(void) {\n          secp256k1_u128_accum_u64(&uwz, ub);\n          load256u128(ruwz, &uwz);\n    -     CHECK(secp256k1_memcmp_var(ruwr, ruwz, 16) == 0);\n    +     CHECK(memcmp(ruwr, ruwz, 16) == 0);\n     +    /* test secp256k1_u128_accum_mul_carry */\n     +    mulmod256(ruwr, rub, ruc, NULL);\n     +    add256(ruwr, ruwr, ruwa);\n     +    uwz = uwa;\n     +    CHECK(secp256k1_u128_accum_mul_carry(&uwz, ub, uc) == ruwr[8]);\n     +    load256u128(ruwz, &uwz);\n    -+    CHECK(secp256k1_memcmp_var(ruwr, ruwz, 16) == 0);\n    ++    CHECK(memcmp(ruwr, ruwz, 16) == 0);\n     +    /* test secp256k1_u128_accum_u64_carry */\n     +    add256(ruwr, rub, ruwa);\n     +    uwz = uwa;\n     +    CHECK(secp256k1_u128_accum_u64_carry(&uwz, ub) == ruwr[8]);\n     +    load256u128(ruwz, &uwz);\n    -+    CHECK(secp256k1_memcmp_var(ruwr, ruwz, 16) == 0);\n    ++    CHECK(memcmp(ruwr, ruwz, 16) == 0);\n          /* test secp256k1_u128_rshift */\n          rshift256(ruwr, ruwa, uc % 128, 0);\n          uwz = uwa;\n2:  da86d74 = 2:  b23347f scalar: Force inlining of 4x64 mul_512 and reduce_512\n3:  a2d5d5b ! 3:  5ed65fe build: Disable x86_64 assembly by default\n    @@ CHANGELOG.md: and this project adheres to [Semantic Versioning](https://semver.o\n     +\n      #### Fixed\n       - Module `silentpayments`: `secp256k1_silentpayments_sender_create_outputs` and `secp256k1_silentpayments_recipient_prevouts_summary_create` no longer require empty key arrays to be passed as `NULL`. If the corresponding size argument is 0, the array pointer is ignored. This matches the API documentation, which only states that unused arrays *can* be `NULL`, and spares callers from special-casing empty arrays.\n    - \n    +  - Module `silentpayments`: `secp256k1_silentpayments_recipient_prevouts_summary_create` and `secp256k1_silentpayments_recipient_scan_outputs` now return 0 when called with no input public keys or no taproot outputs, respectively, instead of treating this as an illegal argument (which by default calls `abort()`). In addition, `secp256k1_silentpayments_recipient_scan_outputs` no longer requires `tx_outputs` and `found_outputs` to be non-`NULL` if `n_tx_outputs` is 0. This matches the API documentation, which states that 0 is returned if the transaction is not a Silent Payments transaction, and allows callers to pass transactions without eligible inputs or without taproot outputs as is.\n     \n      ## CMakeLists.txt ##\n     @@ CMakeLists.txt: if(SECP256K1_TEST_OVERRIDE_WIDE_MULTIPLY)\n4:  06ef94a = 4:  41e3c16 scalar: Eliminate c2 and use 128-bit accumulator in 4x64 reduce_512\n5:  ac77858 = 5:  afdb751 scalar: Use branchless 258-bit to 256-bit reduction in 4x64 reduce_512\n",
+      "user": {
+        "login": "Yudis-bit",
+        "id": 85178972,
+        "node_id": "MDQ6VXNlcjg1MTc4OTcy",
+        "avatar_url": "https://avatars.githubusercontent.com/u/85178972?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/Yudis-bit",
+        "html_url": "https://github.com/Yudis-bit",
+        "followers_url": "https://api.github.com/users/Yudis-bit/followers",
+        "following_url": "https://api.github.com/users/Yudis-bit/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/Yudis-bit/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/Yudis-bit/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/Yudis-bit/subscriptions",
+        "organizations_url": "https://api.github.com/users/Yudis-bit/orgs",
+        "repos_url": "https://api.github.com/users/Yudis-bit/repos",
+        "events_url": "https://api.github.com/users/Yudis-bit/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/Yudis-bit/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1954#issuecomment-7237034231",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1954"
     }
   ],
   "comments": []
