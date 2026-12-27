@@ -59,9 +59,9 @@
     "assignees": [],
     "author_association": "CONTRIBUTOR",
     "locked": false,
-    "comments": 3,
+    "comments": 4,
     "created_at": "2026-11-12T16:24:13Z",
-    "updated_at": "2026-12-08T00:30:37Z"
+    "updated_at": "2026-12-27T19:58:57Z"
   },
   "events": [
     {
@@ -400,6 +400,64 @@
       "commit_id": null,
       "commit_url": null,
       "created_at": "2026-12-08T00:30:39Z"
+    },
+    {
+      "event": "commented",
+      "id": 8129174647,
+      "node_id": "IC_kwDOAP4Jqs8AAAAB5Ilcdw",
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/comments/8129174647",
+      "actor": {
+        "login": "etan-status",
+        "id": 89844309,
+        "node_id": "MDQ6VXNlcjg5ODQ0MzA5",
+        "avatar_url": "https://avatars.githubusercontent.com/u/89844309?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/etan-status",
+        "html_url": "https://github.com/etan-status",
+        "followers_url": "https://api.github.com/users/etan-status/followers",
+        "following_url": "https://api.github.com/users/etan-status/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/etan-status/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/etan-status/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/etan-status/subscriptions",
+        "organizations_url": "https://api.github.com/users/etan-status/orgs",
+        "repos_url": "https://api.github.com/users/etan-status/repos",
+        "events_url": "https://api.github.com/users/etan-status/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/etan-status/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-27T19:58:56Z",
+      "updated_at": "2026-12-27T19:58:56Z",
+      "author_association": "NONE",
+      "body": "Words of the secret key that are still on the stack after two functions return, although both clear their own copy of it (`sk` and `sec`):\n\n| | `secp256k1_keypair_create` | `secp256k1_ec_seckey_tweak_add` |\n|---|---|---|\n| Apple clang 21.0.0, `-O2` | 3 of 4 | 0 of 4 |\n| GCC 16.2.0, `-O3` | 0 of 4 | 4 of 4 |\n\n- With a 16 KiB scrub after each call, it is 0 of 4 in all cases\n- `clang -O3` is the same as `clang -O2`. With `gcc -O2`, it is 0 of 4 for both\n- `secp256k1_ec_seckey_tweak_mul` gives the same numbers as `secp256k1_ec_seckey_tweak_add`\n- master (b67248f) and v0.8.0, on macOS arm64\n\n<details>\n<summary>Program</summary>\n\n```c\n#include <stdint.h>\n#include <stdio.h>\n#include <secp256k1_extrakeys.h>\n\n#define NOINLINE __attribute__((noinline))\n\nstatic secp256k1_context *ctx;\nstatic secp256k1_keypair keypair;\nstatic unsigned char key[32], tweak[32] = {3};\n\nNOINLINE static void keypair_create(void) {\n    if (!secp256k1_keypair_create(ctx, &keypair, key)) puts(\"failed\");\n}\n\nNOINLINE static void tweak_add(void) {\n    if (!secp256k1_ec_seckey_tweak_add(ctx, key, tweak)) puts(\"failed\");\n}\n\n/* Which 64-bit words of the original key are on the stack? */\nNOINLINE static void scan(const char *name) {\n    static const uint64_t words[4] = {\n        0x0102030405060708, 0x090a0b0c0d0e0f10, 0x1112131415161718, 0x191a1b1c1d1e1f20};\n    volatile uint64_t stack[2048];\n    int found[4] = {0}, i, j;\n    for (i = 0; i < 2048; i++) {\n        for (j = 0; j < 4; j++) found[j] |= stack[i] == words[j];\n        stack[i] = 0;\n    }\n    printf(\"%s: %d of 4\\n\", name, found[0] + found[1] + found[2] + found[3]);\n}\n\nint main(void) {\n    int i;\n    ctx = secp256k1_context_create(SECP256K1_CONTEXT_NONE);\n    for (i = 0; i < 32; i++) key[i] = i + 1;\n    scan(\"before\");\n    keypair_create();\n    scan(\"keypair_create\");\n    tweak_add();\n    scan(\"tweak_add\");\n    return 0;\n}\n```\n\n```sh\n$CC -O2 -DENABLE_MODULE_EXTRAKEYS -Iinclude t.c src/secp256k1.c src/precomputed_ecmult.c src/precomputed_ecmult_gen.c && ./a.out\n```\n\n</details>\n",
+      "user": {
+        "login": "etan-status",
+        "id": 89844309,
+        "node_id": "MDQ6VXNlcjg5ODQ0MzA5",
+        "avatar_url": "https://avatars.githubusercontent.com/u/89844309?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/etan-status",
+        "html_url": "https://github.com/etan-status",
+        "followers_url": "https://api.github.com/users/etan-status/followers",
+        "following_url": "https://api.github.com/users/etan-status/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/etan-status/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/etan-status/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/etan-status/subscriptions",
+        "organizations_url": "https://api.github.com/users/etan-status/orgs",
+        "repos_url": "https://api.github.com/users/etan-status/repos",
+        "events_url": "https://api.github.com/users/etan-status/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/etan-status/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/issues/1993#issuecomment-8129174647",
+      "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1993"
     }
   ]
 }
