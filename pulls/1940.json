@@ -62,7 +62,7 @@
       }
     ],
     "created_at": "2026-09-21T14:52:59Z",
-    "updated_at": "2026-12-27T16:19:25Z",
+    "updated_at": "2026-12-29T22:09:16Z",
     "mergeable": true,
     "mergeable_state": "unstable",
     "merged": false,
@@ -311,7 +311,7 @@
         "watchers_count": 2536,
         "size": 13352,
         "default_branch": "master",
-        "open_issues_count": 188,
+        "open_issues_count": 191,
         "is_template": false,
         "topics": [],
         "has_issues": true,
@@ -354,7 +354,7 @@
     "deletions": 0,
     "changed_files": 1,
     "commits": 1,
-    "review_comments": 1,
+    "review_comments": 2,
     "comments": 4
   },
   "events": [
@@ -900,6 +900,45 @@
       },
       "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1940#issuecomment-8124834970",
       "issue_url": "https://api.github.com/repos/bitcoin-core/secp256k1/issues/1940"
+    },
+    {
+      "event": "reviewed",
+      "id": 6551752127,
+      "node_id": "PRR_kwDOAP4Jqs8AAAABhoPNvw",
+      "url": null,
+      "actor": null,
+      "commit_id": "743e3b1bf6ec4bdc679846ef7fe5afbe5094352f",
+      "commit_url": null,
+      "created_at": null,
+      "updated_at": "2026-12-29T22:09:16Z",
+      "author_association": "NONE",
+      "body": "tACK 743e3b1bf6ec4bdc679846ef7fe5afbe5094352f\n\nNice! I inserted mutations to bypass the compression override in `_create_output_tweak` and `_calculate_input_hash_scalar`. In both cases, the new tests failed (as expected).",
+      "user": {
+        "login": "IsaqueFranklin",
+        "id": 41648965,
+        "node_id": "MDQ6VXNlcjQxNjQ4OTY1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/41648965?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/IsaqueFranklin",
+        "html_url": "https://github.com/IsaqueFranklin",
+        "followers_url": "https://api.github.com/users/IsaqueFranklin/followers",
+        "following_url": "https://api.github.com/users/IsaqueFranklin/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/IsaqueFranklin/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/IsaqueFranklin/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/IsaqueFranklin/subscriptions",
+        "organizations_url": "https://api.github.com/users/IsaqueFranklin/orgs",
+        "repos_url": "https://api.github.com/users/IsaqueFranklin/repos",
+        "events_url": "https://api.github.com/users/IsaqueFranklin/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/IsaqueFranklin/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1940#pullrequestreview-6551752127",
+      "submitted_at": "2026-12-29T22:09:16Z",
+      "state": "APPROVED",
+      "pull_request_url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1940"
     }
   ],
   "comments": [
@@ -955,6 +994,60 @@
       "start_side": "RIGHT",
       "line": 1027,
       "original_line": 938,
+      "side": "RIGHT"
+    },
+    {
+      "url": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/5091431597",
+      "pull_request_review_id": 6551752127,
+      "id": 5091431597,
+      "node_id": "PRRC_kwDOAP4Jqs8AAAABL3kUrQ",
+      "diff_hunk": "@@ -1020,6 +1021,90 @@ static void silentpayments_sha256_tag_test(void) {\n     }\n }\n \n+DEFINE_SHA256_TRANSFORM_PROBE(sha256_sp_label_create)\n+DEFINE_SHA256_TRANSFORM_PROBE(sha256_sp_create_outputs)\n+DEFINE_SHA256_TRANSFORM_PROBE(sha256_sp_prevouts_summary_create)\n+DEFINE_SHA256_TRANSFORM_PROBE(sha256_sp_scan_outputs)\n+/* Check that a ctx-provided SHA256 compression override takes effect in every\n+ * silentpayments API function that uses the hash context. A send/receive\n+ * round-trip from Alice to Bob is run once with the default compression, then\n+ * each function is re-run with the override enabled. */\n+static void silentpayments_ctx_sha256(void) {\n+    secp256k1_context *ctx = secp256k1_context_clone(CTX);\n+    const unsigned char bob_scan_seckey[32] = {1};\n+    const unsigned char bob_spend_seckey[32] = {2};\n+    secp256k1_silentpayments_recipient bob;\n+    const secp256k1_silentpayments_recipient *recipients[1];\n+    secp256k1_xonly_pubkey output, output_custom;\n+    secp256k1_xonly_pubkey *generated_outputs[1];\n+    const secp256k1_xonly_pubkey *tx_outputs[1];\n+    const unsigned char *seckeys[1];\n+    secp256k1_pubkey alice_pubkey;\n+    const secp256k1_pubkey *pubkeys[1];\n+    secp256k1_silentpayments_prevouts_summary prevouts_summary, prevouts_summary_custom;\n+    secp256k1_silentpayments_found_output found_output;\n+    secp256k1_silentpayments_found_output *found_outputs[1];\n+    uint32_t n_found_outputs;\n+    secp256k1_silentpayments_label label;\n+    unsigned char label_tweak[32], label_tweak_custom[32];\n+\n+    /* Set up Alice (sender) and Bob (recipient) */\n+    CHECK(secp256k1_ec_pubkey_create(ctx, &alice_pubkey, ALICE_SECKEY) == 1);\n+    CHECK(secp256k1_ec_pubkey_create(ctx, &bob.scan_pubkey, bob_scan_seckey) == 1);\n+    CHECK(secp256k1_ec_pubkey_create(ctx, &bob.spend_pubkey, bob_spend_seckey) == 1);\n+    bob.index = 0;\n+    recipients[0] = &bob;\n+    generated_outputs[0] = &output;\n+    tx_outputs[0] = &output;\n+    seckeys[0] = ALICE_SECKEY;\n+    pubkeys[0] = &alice_pubkey;\n+    found_outputs[0] = &found_output;\n+\n+    /* Run a full send/receive round-trip with the default compression. */\n+    CHECK(secp256k1_silentpayments_recipient_label_create(ctx, &label, label_tweak, bob_scan_seckey, 0) == 1);\n+    CHECK(secp256k1_silentpayments_sender_create_outputs(ctx, generated_outputs, recipients, 1, SMALLEST_OUTPOINT, NULL, 0, seckeys, 1) == 1);\n+    CHECK(secp256k1_silentpayments_recipient_prevouts_summary_create(ctx, &prevouts_summary, SMALLEST_OUTPOINT, NULL, 0, pubkeys, 1) == 1);\n+    CHECK(secp256k1_silentpayments_recipient_scan_outputs(ctx, found_outputs, &n_found_outputs, tx_outputs, 1, bob_scan_seckey, &prevouts_summary, &bob.spend_pubkey, NULL, NULL) == 1);\n+    CHECK(n_found_outputs == 1);\n+    CHECK(!sha256_sp_label_create_called);\n+    CHECK(!sha256_sp_create_outputs_called);\n+    CHECK(!sha256_sp_prevouts_summary_create_called);\n+    CHECK(!sha256_sp_scan_outputs_called);\n+\n+    /* Override SHA256 compression directly, bypassing the ctx setter sanity checks, and\n+     * re-run each function with its own probe. Each output must differ from the default run above. */\n+    ctx->hash_ctx.fn_sha256_compression = sha256_sp_label_create;\n+    CHECK(secp256k1_silentpayments_recipient_label_create(ctx, &label, label_tweak_custom, bob_scan_seckey, 0) == 1);\n+    CHECK(sha256_sp_label_create_called);\n+    CHECK(memcmp(label_tweak, label_tweak_custom, sizeof(label_tweak)) != 0);\n+\n+    ctx->hash_ctx.fn_sha256_compression = sha256_sp_create_outputs;\n+    generated_outputs[0] = &output_custom;\n+    CHECK(secp256k1_silentpayments_sender_create_outputs(ctx, generated_outputs, recipients, 1, SMALLEST_OUTPOINT, NULL, 0, seckeys, 1) == 1);\n+    CHECK(sha256_sp_create_outputs_called);\n+    CHECK(memcmp(output.data, output_custom.data, sizeof(output.data)) != 0);\n+",
+      "path": "src/modules/silentpayments/tests_impl.h",
+      "position": 74,
+      "original_position": 74,
+      "commit_id": "743e3b1bf6ec4bdc679846ef7fe5afbe5094352f",
+      "original_commit_id": "743e3b1bf6ec4bdc679846ef7fe5afbe5094352f",
+      "in_reply_to_id": null,
+      "user": {
+        "login": "IsaqueFranklin",
+        "id": 41648965,
+        "node_id": "MDQ6VXNlcjQxNjQ4OTY1",
+        "avatar_url": "https://avatars.githubusercontent.com/u/41648965?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/IsaqueFranklin",
+        "html_url": "https://github.com/IsaqueFranklin",
+        "followers_url": "https://api.github.com/users/IsaqueFranklin/followers",
+        "following_url": "https://api.github.com/users/IsaqueFranklin/following%7B/other_user%7D",
+        "gists_url": "https://api.github.com/users/IsaqueFranklin/gists%7B/gist_id%7D",
+        "starred_url": "https://api.github.com/users/IsaqueFranklin/starred%7B/owner%7D%7B/repo%7D",
+        "subscriptions_url": "https://api.github.com/users/IsaqueFranklin/subscriptions",
+        "organizations_url": "https://api.github.com/users/IsaqueFranklin/orgs",
+        "repos_url": "https://api.github.com/users/IsaqueFranklin/repos",
+        "events_url": "https://api.github.com/users/IsaqueFranklin/events%7B/privacy%7D",
+        "received_events_url": "https://api.github.com/users/IsaqueFranklin/received_events",
+        "type": "User",
+        "site_admin": false,
+        "name": null,
+        "patch_url": null
+      },
+      "body": "nit: should we also use `secp256k1_xonly_pubkey_cmp` here for consistency with the positive case test at the bottom of the tests block?",
+      "created_at": "2026-12-29T21:38:56Z",
+      "updated_at": "2026-12-29T22:09:16Z",
+      "html_url": "https://github.com/bitcoin-core/secp256k1/pull/1940#discussion_r5091431597",
+      "author_association": "NONE",
+      "_links": {
+        "self": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/comments/5091431597"
+        },
+        "pull_request": {
+          "href": "https://api.github.com/repos/bitcoin-core/secp256k1/pulls/1940"
+        }
+      },
+      "start_line": 1085,
+      "original_start_line": 1085,
+      "start_side": "RIGHT",
+      "line": 1086,
+      "original_line": 1086,
       "side": "RIGHT"
     }
   ]
